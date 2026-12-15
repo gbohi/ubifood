@@ -5,7 +5,7 @@
 // ne pas afficher de pages / menus inaccessibles à l'utilisateur.
 
 export type Role = 'super_admin' | 'admin' | 'gestionnaire' | 'employe' | 'prestataire' | 'agent_comptoir'
-  | 'caissier' | 'comptabilite';
+  | 'caissier' | 'comptabilite' | 'communication';
 
 export const ADMINS: Role[] = ['super_admin', 'admin'];
 
@@ -19,7 +19,10 @@ export const LIBELLES_ROLES: Record<string, string> = {
   agent_comptoir: 'Agent de comptoir',
   caissier:       'Caissier',
   comptabilite:   'Comptabilité',
+  communication:  'Communication / RH',
 };
+/** Actualités : tout compte UbiPharm (le serveur applique les droits fins : publier, modérer) */
+export const ACCES_ACTUALITES: Role[] = ['super_admin', 'admin', 'gestionnaire', 'employe', 'communication', 'caissier', 'comptabilite'];
 export const GESTIONNAIRES: Role[] = ['super_admin', 'admin', 'gestionnaire'];
 /** Seul le rôle « Employé » commande, paie ses repas et joue (cumulable avec les rôles de gestion) */
 export const EMPLOYES: Role[] = ['employe'];

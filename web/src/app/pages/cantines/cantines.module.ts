@@ -67,6 +67,7 @@ import { ActionsJeuComponent } from './gestion-jeux/onglets/actions-jeu.componen
 import { NgApexchartsModule } from 'ng-apexcharts';
 import { IndicateursPlatsComponent } from 'src/app/shared/indicateurs-plats/indicateurs-plats.component';
 import { StatsComplementsComponent } from 'src/app/shared/stats-complements/stats-complements.component';
+import { DernieresActualitesComponent } from 'src/app/shared/dernieres-actualites/dernieres-actualites.component';
 
 // Aucun envoi par Dropzone : les fichiers sont collectés côté composant puis
 // envoyés au backend avec le formulaire (FormData). L'URL n'est qu'un placeholder.
@@ -122,6 +123,7 @@ const DEFAULT_DROPZONE_CONFIG: DropzoneConfigInterface = {
     NgApexchartsModule,
     IndicateursPlatsComponent,
     StatsComplementsComponent,
+    DernieresActualitesComponent,
     StatBlocComponent,
     BadgeEmployeComponent,
     ChiffresLecteurDirective

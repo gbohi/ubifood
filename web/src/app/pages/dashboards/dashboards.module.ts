@@ -1,3 +1,4 @@
+import { DernieresActualitesComponent } from 'src/app/shared/dernieres-actualites/dernieres-actualites.component';
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -23,6 +24,7 @@ import { DashboardCantineComponent } from './dashboard-cantine/dashboard-cantine
     SharedModule,
     FormsModule,
     ReactiveFormsModule,
+    DernieresActualitesComponent,
     ModalModule.forRoot()
   ]
 })

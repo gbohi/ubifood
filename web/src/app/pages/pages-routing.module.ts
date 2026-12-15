@@ -25,6 +25,10 @@ const routes: Routes = [
     canActivate: [RoleGuard], data: { roles: PRESTATAIRES }
   },
   {
+    // Actualités : fil, modération, réglages (droits fins vérifiés par le serveur)
+    path: 'actualites', loadChildren: () => import('./actualites/actualites.module').then(m => m.ActualitesModule),
+  },
+  {
     // Caisse et comptabilité (étape 2) ; rôle vérifié route par route
     path: 'caisse', loadChildren: () => import('./caisse/caisse.module').then(m => m.CaisseModule),
     canActivate: [RoleGuard], data: { roles: [...new Set([...ACCES_CAISSE, ...LECTURE_COMPTES])] }

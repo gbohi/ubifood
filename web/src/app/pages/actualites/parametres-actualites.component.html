@@ -1,0 +1,95 @@
+<div class="lst ac-page">
+  <app-page-entete titre="Réglages des actualités" icone="ri-settings-3-line" [fil]="[{ label: 'Actualités', lien: '/actualites' }]"
+                   sousTitre="Activation, J'aime, commentaires, vidéos, publics et droits de publication">
+    <button type="button" class="btn-ubi vert" [disabled]="!p || envoi" (click)="enregistrer()">
+      @if (envoi) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="ri-save-3-line"></i> }<span class="pe-lib">Enregistrer</span></button>
+  </app-page-entete>
+
+  @if (erreur) { <div class="ac-erreur"><i class="ri-error-warning-line"></i>{{ erreur }}</div> }
+
+  @if (p) {
+    <div class="row g-3">
+      <div class="col-xl-6">
+        <div class="ac-bloc">
+          <b class="ac-titre-bloc">Fonctionnement</b>
+          @for (i of interrupteurs; track i.cle) {
+            <label class="ac-inter form-switch">
+              <input class="form-check-input" type="checkbox" role="switch" [checked]="valeur(i.cle)" (change)="basculer(i.cle)">
+              <span><b>{{ i.titre }}</b><small>{{ i.aide }}</small></span>
+            </label>
+          }
+          <div class="row g-2 mt-2">
+            <div class="col-4"><label class="form-label small">Vidéo (Mo)</label><input type="number" min="1" max="200" class="form-control" [(ngModel)]="p.video_max_mo"></div>
+            <div class="col-4"><label class="form-label small">Vidéo (secondes)</label><input type="number" min="10" max="1800" class="form-control" [(ngModel)]="p.video_max_secondes"></div>
+            <div class="col-4"><label class="form-label small">Document (Mo)</label><input type="number" min="1" max="50" class="form-control" [(ngModel)]="p.document_max_mo"></div>
+          </div>
+        </div>
+
+        <div class="ac-bloc mt-3">
+          <b class="ac-titre-bloc">Catégories</b>
+          @for (c of p.categories; track $index; let i = $index) {
+            <div class="ac-cat-ligne">
+              <input type="text" class="form-control form-control-sm" [(ngModel)]="c.libelle" maxlength="60">
+              <label class="form-check form-switch m-0" title="Proposée à la publication"><input class="form-check-input" type="checkbox" [(ngModel)]="c.actif"></label>
+              <button type="button" class="ac-ic" (click)="monter(i)" [disabled]="i === 0" aria-label="Monter"><i class="ri-arrow-up-line"></i></button>
+              <button type="button" class="ac-ic" (click)="retirerCategorie(i)" aria-label="Retirer" [title]="c.nb ? 'Utilisée : elle sera désactivée' : 'Supprimer'"><i class="ri-delete-bin-6-line"></i></button>
+            </div>
+          }
+          <div class="ac-cat-ligne">
+            <input type="text" class="form-control form-control-sm" [(ngModel)]="nouvelleCategorie" (keydown.enter)="ajouterCategorie()" placeholder="Nouvelle catégorie" maxlength="60">
+            <button type="button" class="ac-btn" (click)="ajouterCategorie()"><i class="ri-add-line"></i>Ajouter</button>
+          </div>
+          <small class="ac-muted">Une catégorie déjà utilisée n'est pas supprimée mais désactivée.</small>
+        </div>
+      </div>
+
+      <div class="col-xl-6">
+        <div class="ac-bloc">
+          <b class="ac-titre-bloc">Qui peut publier</b>
+          <table class="ac-table">
+            <thead><tr><th>Rôle</th><th>Publier</th><th>Sans validation</th><th>Modérer</th></tr></thead>
+            <tbody>
+              @for (r of roles; track r) {
+                <tr><td><b>{{ p.libelles_roles[r] }}</b></td>
+                  @for (k of ['publier', 'sans_validation', 'moderer']; track k) {
+                    <td><input type="checkbox" class="form-check-input" [checked]="droit(r, $any(k))" [disabled]="r === 'admin'" (change)="basculerDroit(r, $any(k))"></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+          <small class="ac-muted">« Sans validation » : la publication est en ligne tout de suite ; sinon elle passe par la modération.
+            Les administrateurs ont toujours tous les droits. Un gestionnaire publie pour ses agences.</small>
+
+          <b class="ac-titre-bloc mt-3">Exceptions par personne</b>
+          <table class="ac-table">
+            <thead><tr><th>Personne</th><th>Rôle</th><th>Droit</th><th></th></tr></thead>
+            <tbody>
+              @for (e of p.exceptions; track e.id) {
+                <tr><td>{{ e.nom }} <small class="ac-muted">{{ e.matricule }}</small></td><td>{{ e.role }}</td>
+                  <td>@if (!e.publier) { <span class="lst-tag t-ro">Ne peut pas publier</span> }
+                      @else if (e.sans_validation) { <span class="lst-tag t-ve">Publie sans validation</span> }
+                      @else { <span class="lst-tag t-or">Publie avec validation</span> }</td>
+                  <td><button type="button" class="ac-ic" (click)="supprimerException(e.id)" aria-label="Supprimer"><i class="ri-close-line"></i></button></td></tr>
+              } @empty { <tr><td colspan="4" class="ac-muted">Aucune exception : chacun a les droits de son rôle.</td></tr> }
+            </tbody>
+          </table>
+          <div class="ac-exc">
+            <div class="position-relative flex-grow-1">
+              <input type="search" class="form-control form-control-sm" [(ngModel)]="rechercheUser" (input)="chercher()" placeholder="Nom ou matricule">
+              @if (resultats.length) {
+                <div class="ac-suggestions">@for (u of resultats; track u.id) { <button type="button" (click)="choisir(u)">{{ u.nom }} <small>{{ u.matricule }}</small></button> }</div>
+              }
+            </div>
+            <select class="form-select form-select-sm" [(ngModel)]="excPublier">
+              <option [ngValue]="true">Peut publier</option><option [ngValue]="false">Ne peut pas publier</option>
+            </select>
+            @if (excPublier) { <label class="form-check m-0 small"><input type="checkbox" class="form-check-input" [(ngModel)]="excSansValidation"> sans validation</label> }
+            <button type="button" class="ac-btn" [disabled]="!choisi" (click)="ajouterException()"><i class="ri-user-add-line"></i>Ajouter</button>
+          </div>
+          <small class="ac-muted">Prestataires et agents de comptoir n'ont jamais accès aux actualités.</small>
+        </div>
+      </div>
+    </div>
+  }
+</div>

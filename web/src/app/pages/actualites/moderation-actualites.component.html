@@ -1,0 +1,56 @@
+<div class="lst ac-page">
+  <app-page-entete titre="Modération des actualités" icone="ri-shield-check-line"
+                   [fil]="[{ label: 'Actualités', lien: '/actualites' }]" sousTitre="Publications à valider, signalements, contenus masqués">
+    <button type="button" class="btn-ubi" (click)="charger()"><i class="ri-refresh-line"></i><span class="pe-lib">Actualiser</span></button>
+  </app-page-entete>
+
+  <div class="ep-onglets mb-3">
+    <button type="button" class="ep-onglet" [class.on]="onglet === 'valider'" (click)="onglet = 'valider'"><i class="ri-hourglass-line"></i>À valider ({{ d?.a_valider?.length ?? 0 }})</button>
+    <button type="button" class="ep-onglet" [class.on]="onglet === 'signalements'" (click)="onglet = 'signalements'"><i class="ri-flag-line"></i>Signalements ({{ d?.signalements?.length ?? 0 }})</button>
+    <button type="button" class="ep-onglet" [class.on]="onglet === 'masquees'" (click)="onglet = 'masquees'"><i class="ri-eye-off-line"></i>Masquées ({{ d?.masquees?.length ?? 0 }})</button>
+  </div>
+
+  @if (erreur) { <div class="ac-erreur"><i class="ri-error-warning-line"></i>{{ erreur }}</div> }
+  @if (chargement && !d) { <div class="ac-charge"><span class="spinner-border"></span></div> }
+
+  @if (d) {
+    <div class="ac-mod">
+      @if (onglet === 'valider') {
+        @for (a of d.a_valider; track a.id) {
+          <div>
+            <app-carte-actualite [a]="a"></app-carte-actualite>
+            <div class="ac-mod-actions">
+              <button type="button" class="btn btn-success btn-sm" (click)="moderer(a.id, 'valider')"><i class="ri-check-line me-1"></i>Publier</button>
+              <button type="button" class="btn btn-light btn-sm" (click)="moderer(a.id, 'refuser')"><i class="ri-close-line me-1"></i>Refuser (motif)</button>
+            </div>
+          </div>
+        } @empty { <div class="ac-bloc ac-vide"><i class="ri-check-double-line"></i><h5>Rien à valider</h5></div> }
+      }
+      @if (onglet === 'signalements') {
+        @for (s of d.signalements; track s.ids[0]) {
+          <div class="ac-bloc ac-sig">
+            <i class="ri-flag-fill"></i>
+            <div class="ac-sig-corps">
+              <b>{{ s.type === 'commentaire' ? 'Commentaire' : 'Publication' }} de {{ s.auteur.nom }}</b>
+              <small class="ac-muted">Signalé {{ s.nb }} fois · {{ ilYA(s.dernier) }}@if (s.motifs.length) { · « {{ s.motifs.join(' », « ') }} » }</small>
+              <p>{{ s.texte }}</p>
+              <a class="ac-lien" [routerLink]="['/actualites']" [queryParams]="{ actualite: s.actualite_id }">Voir la publication</a>
+            </div>
+            <div class="ac-mod-actions">
+              <button type="button" class="btn btn-danger btn-sm" (click)="traiter(s.ids, 'masquer')"><i class="ri-eye-off-line me-1"></i>Masquer</button>
+              <button type="button" class="btn btn-light btn-sm" (click)="traiter(s.ids, 'ignorer')">Ignorer</button>
+            </div>
+          </div>
+        } @empty { <div class="ac-bloc ac-vide"><i class="ri-flag-line"></i><h5>Aucun signalement</h5></div> }
+      }
+      @if (onglet === 'masquees') {
+        @for (a of d.masquees; track a.id) {
+          <div>
+            <app-carte-actualite [a]="a"></app-carte-actualite>
+            <div class="ac-mod-actions"><button type="button" class="btn btn-light btn-sm" (click)="moderer(a.id, 'retablir')"><i class="ri-eye-line me-1"></i>Rétablir</button></div>
+          </div>
+        } @empty { <div class="ac-bloc ac-vide"><i class="ri-eye-off-line"></i><h5>Aucun contenu masqué</h5></div> }
+      }
+    </div>
+  }
+</div>

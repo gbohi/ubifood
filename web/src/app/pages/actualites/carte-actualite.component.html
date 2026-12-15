@@ -1,0 +1,163 @@
+<article class="ac-carte" [class.ac-epinglee]="a.epinglee" [id]="'actu-' + a.id">
+  @if (a.epinglee) { <div class="ac-epingle"><i class="ri-pushpin-2-fill"></i> Épinglé</div> }
+  @if (a.statut !== 'publiee' || a.programmee) {
+    <div class="ac-etat" [class.ac-etat-ro]="a.statut === 'refusee' || a.statut === 'masquee'">
+      <i [class]="a.programmee ? 'ri-time-line' : a.statut === 'en_attente' ? 'ri-hourglass-line' : a.statut === 'brouillon' ? 'ri-draft-line' : 'ri-forbid-line'"></i>
+      {{ a.programmee ? 'Programmée le ' + (a.publie_le | date: 'dd/MM/yyyy à HH:mm') : a.statut_libelle }}
+      @if (a.motif_refus) { <span> · {{ a.motif_refus }}</span> }
+    </div>
+  }
+
+  <header class="ac-entete">
+    @if (a.auteur.photo_url) { <img class="ac-av" [src]="a.auteur.photo_url" alt=""> }
+    @else { <span class="ac-av" [style.background]="couleur(a.auteur.id)">{{ a.auteur.initiales }}</span> }
+    <div class="ac-qui">
+      <b>{{ a.auteur.nom }}</b>@if (a.auteur.role) { <span class="ac-role">{{ a.auteur.role }}</span> }
+      <small>{{ ilYA(a.publie_le) }} · <i class="ri-earth-line"></i> {{ publicTexte }}@if (a.categorie) { · {{ a.categorie.libelle }} }</small>
+    </div>
+    @if (a.peut_modifier || a.peut_supprimer || a.peut_moderer || !a.est_auteur) {
+      <div class="btn-group" dropdown container="body" placement="bottom end">
+        <button type="button" class="ac-ic" dropdownToggle aria-label="Actions"><i class="ri-more-2-fill"></i></button>
+        <ul *dropdownMenu class="dropdown-menu dropdown-menu-end lst-menu" role="menu">
+          @if (a.peut_modifier) { <li><a class="dropdown-item" href="javascript:void(0)" (click)="modifier.emit(a)"><i class="ri-pencil-line"></i>Modifier</a></li> }
+          @if (a.peut_moderer && a.statut === 'publiee') {
+            <li><a class="dropdown-item" href="javascript:void(0)" (click)="moderer(a.epinglee ? 'desepingler' : 'epingler')">
+              <i class="ri-pushpin-2-line"></i>{{ a.epinglee ? 'Désépingler' : 'Épingler en haut du fil' }}</a></li>
+            <li><a class="dropdown-item" href="javascript:void(0)" (click)="moderer('masquer')"><i class="ri-eye-off-line"></i>Masquer</a></li>
+          }
+          @if (!a.est_auteur) { <li><a class="dropdown-item" href="javascript:void(0)" (click)="signaler()"><i class="ri-flag-line"></i>Signaler</a></li> }
+          @if (a.peut_supprimer) { <li><hr class="dropdown-divider"></li><li><a class="dropdown-item rg" href="javascript:void(0)" (click)="supprimer()"><i class="ri-delete-bin-6-line"></i>Supprimer</a></li> }
+        </ul>
+      </div>
+    }
+  </header>
+
+  @if (a.texte) {
+    <div class="ac-texte" [innerHTML]="riche(texteAffiche)"></div>
+    @if (texteLong) { <button type="button" class="ac-lien" (click)="texteComplet = !texteComplet">{{ texteComplet ? 'Voir moins' : 'Voir plus' }}</button> }
+  }
+
+  @if (a.images.length) {
+    <div class="ac-images" [attr.data-nb]="a.images.length > 4 ? 4 : a.images.length">
+      @for (im of a.images.slice(0, 4); track im.id; let i = $index) {
+        <button type="button" class="ac-image" (click)="imageOuverte = i">
+          <img [src]="im.url" [alt]="im.nom" loading="lazy">
+          @if (i === 3 && a.images.length > 4) { <span class="ac-plus">+{{ a.images.length - 4 }}</span> }
+        </button>
+      }
+    </div>
+  }
+
+  @if (a.video) {
+    <video class="ac-video" controls preload="metadata" [src]="a.video.url"></video>
+  } @else if (a.video_embed?.embed) {
+    @if (videoLancee) {
+      <div class="ac-embed"><iframe [src]="embed" title="Vidéo" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
+    } @else {
+      <button type="button" class="ac-embed ac-embed-vignette" (click)="videoLancee = true"
+              [style.background-image]="a.video_embed?.miniature ? 'url(' + a.video_embed?.miniature + ')' : null">
+        <i class="ri-play-circle-fill"></i><small>{{ a.video_embed?.source === 'vimeo' ? 'Vimeo' : 'YouTube' }}</small>
+      </button>
+    }
+  } @else if (a.video_lien) {
+    <a class="ac-doc" [href]="a.video_lien" target="_blank" rel="noopener"><i class="ri-video-line"></i><span>{{ a.video_lien }}</span></a>
+  }
+
+  @for (d of a.documents; track d.id) {
+    <div class="ac-doc">
+      <i [class]="iconeDocument(d.nom)"></i>
+      <a class="ac-doc-nom" [href]="d.url" target="_blank" rel="noopener"><b>{{ d.nom }}</b><small>{{ taille(d.taille) }}</small></a>
+      <a class="ac-btn" [href]="telecharger(d.url)"><i class="ri-download-2-line"></i>Télécharger</a>
+    </div>
+  }
+
+  @if (a.statut === 'publiee') {
+    <div class="ac-compteurs">
+      @if (a.jaime_actifs && a.nb_jaime) {
+        <button type="button" class="ac-lien" (click)="voirAimeurs()"><i class="ri-thumb-up-fill ac-bleu"></i> {{ a.nb_jaime }}</button>
+      }
+      @if (a.commentaires_actifs && a.nb_commentaires) {
+        <button type="button" class="ac-lien ms-auto" (click)="basculerCommentaires()">{{ a.nb_commentaires }} commentaire{{ a.nb_commentaires > 1 ? 's' : '' }}</button>
+      }
+      @if (a.statistiques) { <small class="ac-stats"><i class="ri-eye-line"></i> {{ a.statistiques.vues }} vues</small> }
+    </div>
+    @if (aimeurs) {
+      <div class="ac-aimeurs">@for (p of aimeurs; track p.id) { <span>{{ p.nom }}</span> } @empty { <span>Personne pour l'instant</span> }</div>
+    }
+    @if (a.jaime_actifs || a.commentaires_actifs) {
+      <div class="ac-actions">
+        @if (a.jaime_actifs) {
+          <button type="button" [class.on]="a.moi_jaime" (click)="aimer()"><i [class]="a.moi_jaime ? 'ri-thumb-up-fill' : 'ri-thumb-up-line'"></i>J'aime</button>
+        }
+        @if (a.commentaires_actifs) {
+          <button type="button" (click)="basculerCommentaires()"><i class="ri-chat-3-line"></i>Commenter</button>
+        }
+      </div>
+    }
+  }
+
+  @if (ouverts) {
+    <div class="ac-commentaires">
+      @if (chargementCom) { <div class="ac-muted">Chargement…</div> }
+      @for (c of racines(); track c.id) {
+        <ng-container *ngTemplateOutlet="ligneCommentaire; context: { c: c, reponse: false }"></ng-container>
+        <div class="ac-reponses">
+          @for (r of reponses(c); track r.id) {
+            <ng-container *ngTemplateOutlet="ligneCommentaire; context: { c: r, reponse: true }"></ng-container>
+          }
+          @if (reponseA?.id === c.id) {
+            <div class="ac-saisie">
+              <input type="text" class="form-control" [(ngModel)]="reponse" (keydown.enter)="envoyer(c)" placeholder="Votre réponse…" maxlength="2000">
+              <button type="button" class="ac-btn ac-btn-vert" [disabled]="!reponse.trim() || envoi" (click)="envoyer(c)"><i class="ri-send-plane-2-line"></i></button>
+            </div>
+          }
+        </div>
+      }
+      @if (a.commentaires_actifs) {
+        <div class="ac-saisie">
+          <input type="text" class="form-control" [(ngModel)]="nouveau" (keydown.enter)="envoyer()" placeholder="Écrire un commentaire…" maxlength="2000">
+          <button type="button" class="ac-btn ac-btn-vert" [disabled]="!nouveau.trim() || envoi" (click)="envoyer()"><i class="ri-send-plane-2-line"></i></button>
+        </div>
+        <small class="ac-muted"><i class="ri-refresh-line"></i> Les nouveaux commentaires s'affichent automatiquement.</small>
+      }
+    </div>
+  }
+
+  <ng-template #ligneCommentaire let-c="c" let-estReponse="reponse">
+    <div class="ac-com" [class.ac-com-masque]="c.masque">
+      @if (c.auteur.photo_url) { <img class="ac-av ac-av-s" [src]="c.auteur.photo_url" alt=""> }
+      @else { <span class="ac-av ac-av-s" [style.background]="couleur(c.auteur.id)">{{ c.auteur.initiales }}</span> }
+      <div class="ac-com-corps">
+        @if (enEdition === c.id) {
+          <div class="ac-saisie">
+            <input type="text" class="form-control" [(ngModel)]="texteEdition" (keydown.enter)="enregistrerEdition(c)" maxlength="2000">
+            <button type="button" class="ac-btn" (click)="enregistrerEdition(c)">OK</button>
+            <button type="button" class="ac-btn" (click)="enEdition = null">Annuler</button>
+          </div>
+        } @else {
+          <div class="ac-bulle"><b>{{ c.auteur.nom }}</b> @if (c.masque) { <span class="ac-role">Masqué</span> } {{ c.texte }}</div>
+          <div class="ac-com-pied">
+            <span>{{ ilYA(c.created_at) }}@if (c.modifie) { · modifié }</span>
+            @if (a.jaime_actifs && !c.masque) {
+              <button type="button" [class.on]="c.moi_jaime" (click)="aimerCommentaire(c)">J'aime@if (c.nb_jaime) { · {{ c.nb_jaime }} }</button>
+            }
+            @if (!estReponse && a.commentaires_actifs && !c.masque) { <button type="button" (click)="reponseA = c; reponse = ''">Répondre</button> }
+            @if (c.peut_modifier) { <button type="button" (click)="editer(c)">Modifier</button> }
+            @if (c.peut_supprimer) { <button type="button" (click)="supprimerCommentaire(c)">Supprimer</button> }
+            @if (c.peut_masquer) { <button type="button" (click)="masquerCommentaire(c)">{{ c.masque ? 'Rétablir' : 'Masquer' }}</button> }
+            @if (!c.peut_supprimer && !c.masque) { <button type="button" (click)="signaler(c)">Signaler</button> }
+          </div>
+        }
+      </div>
+    </div>
+  </ng-template>
+</article>
+
+@if (imageOuverte !== null) {
+  <div class="ac-visionneuse" (click)="imageOuverte = null">
+    <button type="button" class="ac-v-fermer" aria-label="Fermer"><i class="ri-close-line"></i></button>
+    @if (imageOuverte > 0) { <button type="button" class="ac-v-prec" (click)="$event.stopPropagation(); imageOuverte = imageOuverte - 1"><i class="ri-arrow-left-s-line"></i></button> }
+    <img [src]="a.images[imageOuverte].url" [alt]="a.images[imageOuverte].nom" (click)="$event.stopPropagation()">
+    @if (imageOuverte < a.images.length - 1) { <button type="button" class="ac-v-suiv" (click)="$event.stopPropagation(); imageOuverte = imageOuverte + 1"><i class="ri-arrow-right-s-line"></i></button> }
+  </div>
+}

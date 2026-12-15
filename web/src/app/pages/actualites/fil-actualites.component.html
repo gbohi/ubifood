@@ -1,0 +1,80 @@
+<div class="lst ac-page">
+  <app-page-entete titre="Actualités" icone="ri-newspaper-line" [fil]="[{ label: 'Accueil', lien: '/' }]"
+                   [sousTitre]="mes ? 'Mes publications : brouillons, en attente, programmées, en ligne' : 'Les nouvelles de l\'entreprise'">
+    @if (droits?.moderer) {
+      <button type="button" class="btn-ubi" (click)="allerModeration()"><i class="ri-shield-check-line"></i><span class="pe-lib">Modération</span>
+        @if (droits!.a_moderer) { <span class="ac-pastille">{{ droits!.a_moderer }}</span> }</button>
+    }
+    @if (droits?.administrer) { <a class="btn-ubi" routerLink="/actualites/parametres"><i class="ri-settings-3-line"></i><span class="pe-lib">Réglages</span></a> }
+    @if (droits?.publier) { <button type="button" class="btn-ubi vert" (click)="publier()"><i class="ri-add-line"></i><span class="pe-lib">Publier</span></button> }
+  </app-page-entete>
+
+  @if (droits && !droits.actif) {
+    <div class="ac-info mb-3"><i class="ri-information-line"></i>Les actualités sont désactivées pour les employés (Réglages). Vous les voyez en tant qu'administrateur.</div>
+  }
+
+  <div class="ac-grille">
+    <aside class="ac-gauche">
+      <div class="ac-bloc">
+        <b>Catégories</b>
+        <div class="ac-cats">
+          <button type="button" [class.on]="categorie === ''" (click)="choisirCategorie('')">Tout</button>
+          @for (c of droits?.categories ?? []; track c.id) {
+            <button type="button" [class.on]="categorie === c.id" (click)="choisirCategorie(c.id)">{{ c.libelle }}</button>
+          }
+        </div>
+        <div class="lst-recherche mt-3">
+          <i class="ri-search-line"></i>
+          <input type="search" placeholder="Rechercher" aria-label="Rechercher" [(ngModel)]="q" (input)="rechercher()">
+        </div>
+        @if (droits?.reglages?.restriction_agences && (droits?.agences?.length ?? 0) > 1) {
+          <select class="form-select mt-2" [(ngModel)]="agence" (change)="charger()" aria-label="Agence">
+            <option value="">Toutes les agences</option>
+            @for (a of droits!.agences; track a.id) { <option [ngValue]="a.id">{{ a.nom }}</option> }
+          </select>
+        }
+        @if (droits?.publier) {
+          <button type="button" class="ac-mes mt-3" [class.on]="mes" (click)="basculerMes()"><i class="ri-user-line"></i>Mes publications</button>
+        }
+      </div>
+    </aside>
+
+    <main class="ac-centre">
+      @if (droits?.publier && !mes) {
+        <button type="button" class="ac-bloc ac-composer" (click)="publier()">
+          <i class="ri-edit-2-line"></i><span>Quoi de neuf ? Partagez une information…</span>
+          <i class="ri-image-line"></i><i class="ri-video-line"></i><i class="ri-attachment-2"></i>
+        </button>
+      }
+      @if (nouvelles) {
+        <button type="button" class="ac-nouvelles" (click)="voirNouvelles()"><i class="ri-arrow-up-line"></i>{{ nouvelles }} nouvelle{{ nouvelles > 1 ? 's' : '' }} publication{{ nouvelles > 1 ? 's' : '' }}</button>
+      }
+      @if (erreur) { <div class="ac-erreur"><i class="ri-error-warning-line"></i>{{ erreur }}</div> }
+
+      @for (a of actus; track a.id) {
+        <app-carte-actualite [a]="a" [ouvrir]="a.id === ouvrirId" (modifier)="modifier($event)" (supprimee)="retirer($event)"></app-carte-actualite>
+      } @empty {
+        @if (!chargement && !erreur) {
+          <div class="ac-bloc ac-vide"><i class="ri-newspaper-line"></i><h5>{{ mes ? 'Aucune publication' : 'Aucune actualité pour le moment' }}</h5>
+            @if (q || categorie) { <p>Aucune publication ne correspond à vos filtres.</p> }</div>
+        }
+      }
+      @if (chargement) { <div class="ac-charge"><span class="spinner-border" role="status"></span></div> }
+      @if (!chargement && page < nbPages) {
+        <button type="button" class="ac-plus-pub" (click)="charger(true)">Voir plus de publications</button>
+      }
+    </main>
+
+    <aside class="ac-droite">
+      @if (epinglees.length) {
+        <div class="ac-bloc"><b><i class="ri-pushpin-2-line"></i> À la une</b>
+          <ul class="ac-une">@for (a of epinglees; track a.id) { <li><button type="button" class="ac-lien" (click)="allerA(a.id)">{{ (brut(a.texte) || (a.documents.length ? a.documents[0].nom : 'Publication')) | slice: 0:70 }}</button></li> }</ul></div>
+      }
+      <div class="ac-bloc ac-muted-bloc"><i class="ri-refresh-line"></i> Le fil se met à jour tout seul : nouveaux commentaires, J'aime et publications.</div>
+    </aside>
+  </div>
+</div>
+
+@if (editeur && droits) {
+  <app-editeur-actualite [droits]="droits" [actualite]="editeur.actualite" (fermer)="editeur = null" (enregistree)="enregistree($event)"></app-editeur-actualite>
+}

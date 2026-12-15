@@ -1,0 +1,101 @@
+<div class="ac-fond" (click)="fermer.emit()">
+  <div class="ac-fenetre" role="dialog" aria-labelledby="ac-titre" (click)="$event.stopPropagation()">
+    <div class="ac-f-entete">
+      <h5 id="ac-titre"><i class="ri-edit-2-line"></i>{{ actualite ? 'Modifier la publication' : 'Nouvelle publication' }}</h5>
+      <button type="button" class="btn-close" aria-label="Fermer" (click)="fermer.emit()"></button>
+    </div>
+    <div class="ac-f-corps">
+      <textarea class="form-control ac-zone" rows="5" [(ngModel)]="texte" maxlength="5000"
+                placeholder="Écrivez votre message… (**gras**, les liens sont cliquables)"></textarea>
+      <small class="ac-muted">{{ texte.length }} / 5 000</small>
+
+      <div class="ac-boutons-ajout">
+        <label class="ac-btn"><i class="ri-image-add-line"></i>Images<input type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp" (change)="choisir($event)"></label>
+        @if (r.videos_hebergees) {
+          <label class="ac-btn"><i class="ri-video-add-line"></i>Vidéo<input type="file" hidden accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" (change)="choisir($event)"></label>
+        }
+        <label class="ac-btn"><i class="ri-attachment-2"></i>Documents<input type="file" hidden multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx" (change)="choisir($event)"></label>
+      </div>
+      <small class="ac-muted d-block">Images {{ r.image_max_mo }} Mo · vidéo MP4 {{ r.video_max_mo }} Mo et {{ r.video_max_secondes / 60 | number: '1.0-1' }} min · documents {{ r.document_max_mo }} Mo</small>
+
+      @if (ajouts.length || existantes.length) {
+        <div class="ac-pieces">
+          @for (x of existantes; track x.id) {
+            <div class="ac-piece"><i [class]="x.type === 'image' ? 'ri-image-line' : x.type === 'video' ? 'ri-video-line' : 'ri-file-line'"></i>
+              <span>{{ x.nom }}</span><button type="button" (click)="aSupprimer.add(x.id)" aria-label="Retirer"><i class="ri-close-line"></i></button></div>
+          }
+          @for (x of ajouts; track $index; let i = $index) {
+            <div class="ac-piece">
+              @if (x.apercu) { <img [src]="x.apercu" alt=""> } @else { <i [class]="x.type === 'video' ? 'ri-video-line' : 'ri-file-line'"></i> }
+              <span>{{ x.fichier.name }} <small>{{ taille(x.fichier.size) }}</small></span>
+              <button type="button" (click)="retirer(i)" aria-label="Retirer"><i class="ri-close-line"></i></button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (r.liens_video) {
+        <label class="form-label d-block mt-3">Lien vidéo YouTube ou Vimeo <small class="ac-muted">(facultatif)</small></label>
+        <input type="url" class="form-control" [(ngModel)]="videoLien" placeholder="https://www.youtube.com/watch?v=…">
+      }
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
+          <label class="form-label">Catégorie</label>
+          <select class="form-select" [(ngModel)]="categorie">
+            <option value="">Sans catégorie</option>
+            @for (c of droits.categories; track c.id) { <option [ngValue]="c.id">{{ c.libelle }}</option> }
+          </select>
+        </div>
+        @if (r.restriction_agences) {
+          <div class="col-md-6">
+            <label class="form-label d-block">Public</label>
+            <div class="ac-choix">
+              <button type="button" [class.on]="toutes" (click)="toutes = true">Toutes les agences</button>
+              <button type="button" [class.on]="!toutes" (click)="toutes = false">Certaines agences</button>
+            </div>
+          </div>
+          @if (!toutes) {
+            <div class="col-12"><div class="ac-agences">
+              @for (ag of droits.agences; track ag.id) {
+                <label [class.on]="agences.has(ag.id)"><input type="checkbox" class="form-check-input" [checked]="agences.has(ag.id)" (change)="basculerAgence(ag.id)">{{ ag.nom }}</label>
+              }
+            </div></div>
+          }
+        }
+        <div class="col-md-6">
+          <label class="form-label d-block">Publication</label>
+          <div class="ac-choix">
+            <button type="button" [class.on]="!programmer" (click)="programmer = false">Maintenant</button>
+            <button type="button" [class.on]="programmer" (click)="programmer = true">Programmer</button>
+          </div>
+          @if (programmer) { <input type="datetime-local" class="form-control mt-2" [(ngModel)]="publieLe"> }
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Retirer du fil le <small class="ac-muted">(facultatif)</small></label>
+          <input type="datetime-local" class="form-control" [(ngModel)]="retirerLe">
+        </div>
+      </div>
+
+      <div class="ac-options">
+        @if (droits.reglages.jaime_actifs) { <label class="form-check form-switch"><input class="form-check-input" type="checkbox" [(ngModel)]="jaime">J'aime</label> }
+        @if (droits.reglages.commentaires_actifs) { <label class="form-check form-switch"><input class="form-check-input" type="checkbox" [(ngModel)]="commentaires">Commentaires</label> }
+        @if (droits.epingler) { <label class="form-check form-switch"><input class="form-check-input" type="checkbox" [(ngModel)]="epingler">Épingler en haut</label> }
+        <label class="form-check form-switch"><input class="form-check-input" type="checkbox" [(ngModel)]="notifier">Notifier les employés</label>
+      </div>
+
+      @if (avecValidation) {
+        <div class="ac-info"><i class="ri-information-line"></i>Votre publication sera vérifiée par la Communication / RH avant d'être visible.</div>
+      }
+      @if (erreur) { <div class="ac-erreur"><i class="ri-error-warning-line"></i>{{ erreur }}</div> }
+    </div>
+    <div class="ac-f-pied">
+      <button type="button" class="btn btn-light" (click)="fermer.emit()">Annuler</button>
+      @if (!actualite) { <button type="button" class="btn btn-outline-secondary" [disabled]="envoi" (click)="envoyer(true)">Brouillon</button> }
+      <button type="button" class="btn btn-success" [disabled]="envoi" (click)="envoyer()">
+        @if (envoi) { <span class="spinner-border spinner-border-sm me-1"></span> } @else { <i class="ri-send-plane-line me-1"></i> }
+        {{ actualite ? (actualite.statut === 'brouillon' || actualite.statut === 'refusee' ? (avecValidation ? 'Envoyer pour validation' : 'Publier') : 'Enregistrer') : avecValidation ? 'Envoyer pour validation' : programmer ? 'Programmer' : 'Publier' }}
+      </button>
+    </div>
+  </div>
+</div>

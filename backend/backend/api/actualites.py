@@ -369,7 +369,7 @@ def _en_fond(fonction, *args):
 
 
 def _extrait(texte, n=90):
-    t = ' '.join((texte or '').split())
+    t = ' '.join((texte or '').replace('**', '').split())
     return t if len(t) <= n else t[:n - 1] + '…'
 
 

@@ -1,6 +1,6 @@
 import { MenuItem } from "./menu.model";
 
-import { ADMINS, CAISSIERS, COMPTABLES, EMPLOYES, GESTIONNAIRES, PRESTATAIRES, RESPONSABLES_PRESTATAIRE } from "../../core/helpers/roles";
+import { ACCES_ACTUALITES, ADMINS, CAISSIERS, COMPTABLES, EMPLOYES, GESTIONNAIRES, PRESTATAIRES, RESPONSABLES_PRESTATAIRE } from "../../core/helpers/roles";
 
 /** Fin de la pastille « Nouveau » des entrées récentes (un mois après leur mise en service) */
 const NOUVEAU_JUSQU_AU = '2026-12-15';
@@ -48,6 +48,16 @@ export const MENU: MenuItem[] = [
         sansRoles: [...GESTIONNAIRES, ...PRESTATAIRES],
         roles: EMPLOYES,
                 parentId: 8
+    },
+    {
+        // Actualités : fil d'actualités interne (publier, J'aime, commentaires)
+        id: 10,
+        label: 'Actualités',
+        icon: 'ri-newspaper-line',
+        link: '/actualites',
+        roles: ACCES_ACTUALITES,
+        isNew: '2027-02-15',
+        parentId: 8
     },
     {
         // Besoins : réservé aux administrateurs

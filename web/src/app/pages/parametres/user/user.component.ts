@@ -618,6 +618,7 @@ getDerniereCategorie(user: any): any | null {
       case 'agent_comptoir': return { classe: 't-or', icone: 'ri-qr-scan-2-line' };
       case 'caissier':       return { classe: 't-bl', icone: 'ri-money-dollar-circle-line' };
       case 'comptabilite':   return { classe: 't-bl', icone: 'ri-calculator-line' };
+      case 'communication':  return { classe: 't-ve', icone: 'ri-megaphone-line' };
       default:             return { classe: 't-gr', icone: 'ri-user-line' };
     }
   }
@@ -636,6 +637,7 @@ getDerniereCategorie(user: any): any | null {
     { cle: 'agent_comptoir', libelle: 'Agents de comptoir' },
     { cle: 'caissier',     libelle: 'Caissiers' },
     { cle: 'comptabilite', libelle: 'Comptabilité' },
+    { cle: 'communication', libelle: 'Communication / RH' },
     { cle: 'desactive',    libelle: 'Désactivés' },
   ];
 
