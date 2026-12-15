@@ -236,6 +236,9 @@ class RechercheEmployeView(APIView):
         qs = _employes()
         if request.query_params.get('inactifs') not in ('1', 'true'):
             qs = qs.filter(is_active=True)
+        par_badge = _recherche_par_badge(q, qs, request)
+        if par_badge is not None:
+            return par_badge
         filtre = Q()
         for mot in q.split()[:4]:
             filtre &= Q(nom__icontains=mot) | Q(prenom__icontains=mot) | Q(username__icontains=mot)
@@ -247,6 +250,54 @@ class RechercheEmployeView(APIView):
         soldes = dict(CompteRepas.objects.filter(user__in=users).values_list('user_id', 'solde'))
         return Response({'resultats': [employe_json(u, agences.get(u.id), soldes.get(u.id, ZERO), request)
                                        for u in users]})
+
+
+def _ressemble_badge(n):
+    """Numéro lu par un lecteur : 8 chiffres ou plus, W26 « site,numéro » ou 8 caractères hexadécimaux."""
+    from . import badges as bdg
+    return ((n.isdigit() and len(n) >= 8) or bdg.W26.match(n) is not None
+            or (len(n) == 8 and bdg.HEXA.match(n) is not None and any(c.isdigit() for c in n)))
+
+
+def _recherche_par_badge(q, qs, request):
+    """
+    Badge posé sur le lecteur (ou matricule tapé en AZERTY sans majuscule) : l'employé du badge,
+    seul. Un numéro de badge n'est jamais renvoyé en clair. None : recherche ordinaire.
+    """
+    from . import badges as bdg
+    lu = bdg.corriger_azerty(q)
+    if lu != q and lu.isalnum():
+        # « é(é& » → « 2521 » : matricule tapé sans majuscule
+        u = qs.filter(username__iexact=lu).first()
+        if u is not None:
+            return _resultat_badge(u, request, None)
+    n = bdg.normaliser(q)
+    if qs.filter(username__iexact=q).exists() or not _ressemble_badge(n):
+        return None
+    b = bdg.trouver(n, statuts=('actif', 'perdu'))
+    if b is None:
+        return Response({'code': 'badge_inconnu',
+                         'detail': f"Badge {bdg.masque(n)} non enregistré : recherchez l'employé par son nom "
+                                   "ou son matricule. Le gestionnaire pourra associer ce badge."},
+                        status=status.HTTP_404_NOT_FOUND)
+    if b.statut == 'perdu':
+        return Response({'code': 'badge_perdu',
+                         'detail': f"Badge {bdg.masque(b.numero)} déclaré perdu par {nom_complet(b.user)} le "
+                                   f"{timezone.localtime(b.fin_le):%d/%m}. Vérifiez l'identité de la personne "
+                                   "et recherchez l'employé par son nom."},
+                        status=status.HTTP_409_CONFLICT)
+    u = qs.filter(pk=b.user_id).first()
+    if u is None:
+        return Response({'code': 'compte_inactif',
+                         'detail': f"Le compte de {nom_complet(b.user)} est désactivé."},
+                        status=status.HTTP_404_NOT_FOUND)
+    return _resultat_badge(u, request, bdg.masque(b.numero))
+
+
+def _resultat_badge(u, request, badge):
+    solde = CompteRepas.objects.filter(user=u).values_list('solde', flat=True).first() or ZERO
+    return Response({'resultats': [employe_json(u, _agences_actuelles([u.id]).get(u.id), solde, request)],
+                     'par_badge': True, 'badge': badge})
 
 
 class FicheEmployeView(APIView):

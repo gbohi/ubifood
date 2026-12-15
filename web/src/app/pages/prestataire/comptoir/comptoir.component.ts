@@ -4,6 +4,7 @@
 // reconnue à la vitesse de frappe : un lecteur USB « tape » le code en quelques ms.
 // Badge d'accès : validation sans clic si le réglage est actif (validation_auto).
 // L'agent peut annuler SON retrait pendant 2 minutes ; au-delà, seul UbiPharm le peut.
+import { codeErreurBadge } from '../../../core/helpers/badge-erreur';
 import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
@@ -178,7 +179,7 @@ export class ComptoirComponent implements OnInit, OnDestroy {
       },
       error: e => {
         this.enRecherche = false;
-        this.codeErreur = e?.error?.code ?? null;
+        this.codeErreur = codeErreurBadge(e);
         this.erreurRecherche = messageErreur(e, 'Recherche impossible.');
         this.bip(true);
         this.badge = '';

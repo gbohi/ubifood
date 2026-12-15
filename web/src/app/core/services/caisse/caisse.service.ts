@@ -205,8 +205,9 @@ export class CaisseService {
     return this.http.get<ContexteCaisse>(`${this.api}/caisse/contexte/`);
   }
 
-  rechercher(q: string, inactifs = false): Observable<{ resultats: EmployeCaisse[] }> {
-    return this.http.get<{ resultats: EmployeCaisse[] }>(`${this.api}/caisse/employes/`,
+  /** par_badge : badge posé sur le lecteur (un seul employé) ; badge : numéro masqué. */
+  rechercher(q: string, inactifs = false): Observable<{ resultats: EmployeCaisse[]; par_badge?: boolean; badge?: string | null }> {
+    return this.http.get<{ resultats: EmployeCaisse[]; par_badge?: boolean; badge?: string | null }>(`${this.api}/caisse/employes/`,
       { params: params({ q, inactifs: inactifs ? 1 : '' }) });
   }
 

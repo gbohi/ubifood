@@ -914,6 +914,38 @@ class PermissionsCaisseTests(_CaisseBase):
         self.assertEqual(noms, [])
         self.assertEqual(self.client_pour(self.caissier).get(f'{API}/caisse/employes/', {'q': 'e'}).status_code, 400)
 
+    def test_recherche_par_badge(self):
+        from . import badges as B
+        self.recharger(self.employe, 1500)
+        B.associer(self.employe, '064,58384', self.admin)
+        c = self.client_pour(self.caissier)
+
+        def chercher(q):
+            return c.get(f'{API}/caisse/employes/', {'q': q})
+        # Badge posé (10D, W26, AZERTY sans majuscule) : l'employé du badge, seul
+        for lu in ('0004252688', '064,58384', "ààà'é(é-__"):
+            r = chercher(lu)
+            self.assertEqual(r.status_code, 200, (lu, r.data))
+            self.assertEqual(([x['matricule'] for x in r.data['resultats']], r.data['par_badge']), (['emp1'], True))
+            self.assertEqual(r.data['resultats'][0]['solde'], 1500.0)
+            self.assertNotIn('4252688', str(r.data))
+        # Matricule tapé en AZERTY sans majuscule (« é(é& » pour un matricule « 2521 »)
+        self.employe2.username = '2521'
+        self.employe2.save()
+        r = chercher('é(é&')
+        self.assertEqual([x['matricule'] for x in r.data['resultats']], ['2521'])
+        # Badge inconnu : jamais affiché en clair
+        r = chercher('0009998877')
+        self.assertEqual((r.status_code, r.data['code']), (404, 'badge_inconnu'))
+        self.assertNotIn('0009998877', r.data['detail'])
+        # Badge déclaré perdu : refusé
+        B.changer_statut(B.BadgeAcces.objects.get(user=self.employe), 'perdu', self.admin)
+        r = chercher('0004252688')
+        self.assertEqual((r.status_code, r.data['code']), (409, 'badge_perdu'))
+        self.assertNotIn('0004252688', r.data['detail'])
+        # La recherche par nom reste inchangée
+        self.assertEqual([x['matricule'] for x in chercher('emp1').data['resultats']], ['emp1'])
+
     def test_recus_visibles(self):
         r = self.recharger(self.employe, 1000)
         self.recharger(self.employe2, 1000, par=self.caissier2)

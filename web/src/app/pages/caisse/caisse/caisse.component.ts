@@ -5,6 +5,7 @@
 // salaire à la commande), reçu imprimable, reçus du jour.
 // API : caisse/contexte, caisse/employes[/<id>], caisse/recharger,
 // caisse/recus (?date=&caissier=), caisse/recus/<id>/pdf/?papier=ticket|a5.
+import { codeErreurBadge } from '../../../core/helpers/badge-erreur';
 import { AfterViewInit, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, of } from 'rxjs';
@@ -83,7 +84,7 @@ export class CaisseComponent implements OnInit, AfterViewInit {
       switchMap(q => {
         if (q.trim().length < 2) { this.rechercheEnCours = false; return of(null); }
         this.rechercheEnCours = true;
-        return this.caisse.rechercher(q.trim()).pipe(catchError(e => { this.erreurRecherche = messageCaisse(e); return of({ resultats: [] }); }));
+        return this.caisse.rechercher(q.trim()).pipe(catchError(e => { this.erreurBadge(e); return of({ resultats: [] }); }));
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(r => {
@@ -124,12 +125,22 @@ export class CaisseComponent implements OnInit, AfterViewInit {
         this.rechercheEnCours = false;
         this.resultats = r.resultats;
         this.rechercheFaite = true;
-        const exact = r.resultats.find(e => e.matricule.toLowerCase() === q.toLowerCase());
+        const exact = r.par_badge ? r.resultats[0] : r.resultats.find(e => e.matricule.toLowerCase() === q.toLowerCase());
         const choix = exact ?? r.resultats[Math.min(this.indexActif, r.resultats.length - 1)];
         if (choix) this.choisir(choix);
       },
-      error: e => { this.rechercheEnCours = false; this.erreurRecherche = messageCaisse(e); },
+      error: e => { this.rechercheEnCours = false; this.erreurBadge(e); },
     });
+  }
+
+  /** Erreur de recherche ; badge inconnu, perdu… : le numéro lu ne reste pas affiché en clair. */
+  private erreurBadge(e: any): void {
+    this.erreurRecherche = messageCaisse(e);
+    if (codeErreurBadge(e)) {
+      this.q = '';
+      this.resultats = [];
+      this.rechercheFaite = false;
+    }
   }
 
   deplacer(delta: number, ev: Event): void {
