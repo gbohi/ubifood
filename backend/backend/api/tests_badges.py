@@ -179,3 +179,13 @@ class BadgeLuCommeSaisieTests(_EspacePrestataireBase):
         ParametresSociete.objects.update(badge_obligatoire=False)
         r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': self.employe.username})
         self.assertEqual((r.status_code, r.data['mode']), (200, None))
+
+    def test_badge_inconnu_recu_comme_matricule_reste_masque(self):
+        agent = self.client_pour(self.agent_a)
+        r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': '0009998877'})
+        self.assertEqual((r.status_code, r.data['code']), (404, 'badge_inconnu'))
+        self.assertNotIn('0009998877', r.data['detail'])
+        self.assertIn('8877', r.data['detail'])
+        # Un matricule inconnu garde son message
+        r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': 'X999'})
+        self.assertIn('matricule', r.data['detail'])

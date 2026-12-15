@@ -139,6 +139,12 @@ class ActualitesTests(BaseAPITestCase):
         d = self.client_pour(self.employe2).get(f'{API}/actualites/{aid}/').data
         self.assertEqual(d['commentaires'], [])
         self.assertEqual(d['nb_commentaires'], 0)
+        # Actualisation en direct : le commentaire masqué disparaît chez l'employé,
+        # mais reste chez l'auteur de la publication / la modération
+        hier = (timezone.now() - timedelta(days=1)).isoformat()
+        self.assertEqual(self.client_pour(self.employe2).get(
+            f'{API}/actualites/{aid}/commentaires/', {'depuis': hier}).data['ids'], [])
+        self.assertEqual(m.get(f'{API}/actualites/{aid}/commentaires/', {'depuis': hier}).data['ids'], [com['id']])
 
     def test_programmee_puis_publiee_par_les_taches(self):
         from .actualites import publier_programmees

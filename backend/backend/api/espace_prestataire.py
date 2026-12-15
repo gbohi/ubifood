@@ -1062,6 +1062,13 @@ class ComptoirRechercheView(APIView):
                 employe = User.objects.filter(username__iexact=bdg.corriger_azerty(badge),
                                               prestataire__isnull=True).first()
         if employe is None:
+            lu = bdg.corriger_azerty(badge)
+            if lu.isdigit() and len(lu) >= 8:
+                # Numéro de badge lu comme une saisie : jamais affiché en clair
+                return Response({'code': 'badge_inconnu',
+                                 'detail': f"Badge {bdg.masque(lu)} non enregistré : utilisez le QR code ou le "
+                                           "matricule. Le gestionnaire pourra associer ce badge."},
+                                status=status.HTTP_404_NOT_FOUND)
             return Response({'detail': f"Aucun employé trouvé avec le matricule « {badge} »."},
                             status=status.HTTP_404_NOT_FOUND)
         menus = _menus_du_jour(request, agence)

@@ -26,7 +26,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -228,7 +228,7 @@ class FichierView(APIView):
         piece = get_object_or_404(PieceActualite, pk=pk)
         telecharger = request.query_params.get('telecharger') in ('1', 'true')
         if telecharger:
-            PieceActualite.objects.filter(pk=pk).update(telechargements=piece.telechargements + 1)
+            PieceActualite.objects.filter(pk=pk).update(telechargements=F('telechargements') + 1)
         if getattr(settings, 'ACTUALITES_X_ACCEL', False):
             # Nginx sert le fichier (lecture partielle des vidéos, sans passer par Django)
             r = HttpResponse()
@@ -312,6 +312,14 @@ def commentaire_json(c, user, d, a):
         'peut_supprimer': c.auteur_id == user.id or d['moderer'],
         'peut_masquer': d['moderer'] or a.auteur_id == user.id,
     }
+
+
+def _ids_commentaires_visibles(a, user, d):
+    """Identifiants des commentaires que l'utilisateur voit (même règle que _commentaires)."""
+    qs = a.commentaires.all()
+    if not d['moderer'] and a.auteur_id != user.id:
+        qs = qs.filter(masque=False)
+    return qs.values_list('id', flat=True)
 
 
 def _commentaires(a, user, d, depuis=None):
@@ -667,7 +675,7 @@ class CommentairesView(_Base):
                          'commentaires': _commentaires(a, request.user, self.d, depuis),
                          'nb_commentaires': a.commentaires.filter(masque=False).count(),
                          'nb_jaime': a.jaimes.filter(commentaire__isnull=True).count(),
-                         'ids': list(a.commentaires.filter(masque=False).values_list('id', flat=True))
+                         'ids': list(_ids_commentaires_visibles(a, request.user, self.d))
                          if depuis is not None else None})
 
     def post(self, request, pk):
