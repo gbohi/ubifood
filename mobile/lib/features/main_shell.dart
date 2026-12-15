@@ -1,5 +1,6 @@
 // lib/features/main_shell.dart
 
+import 'actualites/actualites_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -105,6 +106,9 @@ class _MainShellState extends State<MainShell> {
           const _NavItem(
               Icons.qr_code_scanner_rounded, Icons.qr_code_outlined, 'Retrait'),
         ],
+        // Actualités : avant Profil (les numéros des autres onglets ne changent pas)
+        const _NavItem(
+            Icons.newspaper_rounded, Icons.newspaper_outlined, 'Actus'),
         const _NavItem(
             Icons.person_rounded, Icons.person_outline_rounded, 'Profil'),
       ];
@@ -121,6 +125,7 @@ class _MainShellState extends State<MainShell> {
           GestionCommandesScreen(key: _gestionKey),
           const RetraitScreen(),
         ],
+        const ActualitesScreen(),
         const ProfilScreen(),
       ];
 
@@ -724,7 +729,6 @@ class _NavBarItem extends StatelessWidget {
   }
 }
 
-
 /// Compte sans rôle « Employé » (administrateur, gestionnaire, caissier…) :
 /// pas de commande de repas ni de jeux (le serveur refuserait).
 class SansRoleEmploye extends StatelessWidget {
@@ -736,7 +740,8 @@ class SansRoleEmploye extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.no_meals_outlined, size: 56, color: Theme.of(context).hintColor),
+              Icon(Icons.no_meals_outlined,
+                  size: 56, color: Theme.of(context).hintColor),
               const SizedBox(height: 14),
               const Text('Commande de repas réservée aux employés',
                   key: Key('sans-role-employe'),

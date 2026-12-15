@@ -12,6 +12,7 @@ import '../../shared/providers/app_provider.dart';
 import '../contestation/retrait_detail_screen.dart';
 import '../paiements/mes_paiements_screen.dart';
 import '../jeux/jeux_screen.dart' show JeuDetailScreen, JeuxScreen;
+import '../actualites/actualite_detail_screen.dart';
 
 // ══════════════════════════════════════════════════════════════
 // NAVIGATION DEPUIS UNE NOTIFICATION
@@ -507,6 +508,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             MesPaiementsScreen.ouvrir(context);
                             return;
                           }
+                          // Actualités : la publication et ses commentaires
+                          final actuId = actualiteAOuvrir(
+                              {'type': notif.type, ...notif.donnees});
+                          if (actuId != null &&
+                              !(user?.isComptePrestataire ?? false)) {
+                            Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) =>
+                                    ActualiteDetailScreen(id: actuId)));
+                            return;
+                          }
                           // Jeux : présentation du jeu
                           final jeuId = jeuAOuvrir(
                               {'type': notif.type, ...notif.donnees});
@@ -779,8 +790,11 @@ class _NotificationTile extends StatelessWidget {
     case 'suivi_repas':
       // Suivi du repas : arrivé (vert), retard / rappel (orange), étape (bleu)
       final t = titre.toLowerCase();
-      if (t.contains('arrivé')) return (Icons.storefront_outlined, TonPastille.vert);
-      if (t.contains('retard') || t.contains('attend') || t.contains('information')) {
+      if (t.contains('arrivé'))
+        return (Icons.storefront_outlined, TonPastille.vert);
+      if (t.contains('retard') ||
+          t.contains('attend') ||
+          t.contains('information')) {
         return (Icons.schedule_rounded, TonPastille.or);
       }
       return (Icons.local_shipping_outlined, TonPastille.bleu);
@@ -797,13 +811,28 @@ class _NotificationTile extends StatelessWidget {
         return (Icons.event_note_rounded, TonPastille.or);
       }
       return (Icons.event_available_rounded, TonPastille.bleu);
+    case 'actualite':
+      // Actualités : refus / masquage (rouge), commentaire (bleu), publication (vert)
+      final t = titre.toLowerCase();
+      if (t.contains('refusée') ||
+          t.contains('masquée') ||
+          t.contains('signalé')) {
+        return (Icons.newspaper_rounded, TonPastille.rouge);
+      }
+      if (t.contains('comment') || t.contains('répondu')) {
+        return (Icons.chat_bubble_outline_rounded, TonPastille.bleu);
+      }
+      return (Icons.newspaper_rounded, TonPastille.vert);
     case 'jeu':
       // Jeux : gagné / lot retiré (vert), annulé (rouge), autres (bleu)
       final t = titre.toLowerCase();
-      if (t.contains('gagné') || donnees['lot_retire'] == true || donnees['lot_retire'] == 'True') {
+      if (t.contains('gagné') ||
+          donnees['lot_retire'] == true ||
+          donnees['lot_retire'] == 'True') {
         return (Icons.emoji_events_outlined, TonPastille.vert);
       }
-      if (t.contains('annulé')) return (Icons.sports_esports_outlined, TonPastille.rouge);
+      if (t.contains('annulé'))
+        return (Icons.sports_esports_outlined, TonPastille.rouge);
       if (t.contains('dernier jour') || t.contains('commence')) {
         return (Icons.sports_esports_outlined, TonPastille.or);
       }

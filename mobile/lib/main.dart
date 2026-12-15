@@ -20,6 +20,7 @@ import 'features/splash/splash_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/notifications/notification_screen.dart';
 import 'features/jeux/jeux_screen.dart' show JeuDetailScreen, JeuxScreen;
+import 'features/actualites/actualite_detail_screen.dart';
 
 // ✅ NavigatorKey global — permet de naviguer sans contexte
 // et évite de recréer l'app quand on tape sur une notification
@@ -177,17 +178,27 @@ class _AuthGateState extends State<_AuthGate> {
       nav.push(MaterialPageRoute(builder: (_) => const MesPaiementsScreen()));
       return;
     }
+    // Actualités : la publication et ses commentaires
+    final actuId = actualiteAOuvrir(donnees);
+    if (actuId != null && !(user?.isComptePrestataire ?? false)) {
+      context.read<NotificationProvider>().charger();
+      nav.push(
+          MaterialPageRoute(builder: (_) => ActualiteDetailScreen(id: actuId)));
+      return;
+    }
     // Jeux : présentation du jeu (lots, résultats, lot retiré)
     final jeuId = jeuAOuvrir(donnees);
     if (jeuId != null && !(user?.isComptePrestataire ?? false)) {
       context.read<NotificationProvider>().charger();
-      nav.push(MaterialPageRoute(builder: (_) => JeuDetailScreen(jeuId: jeuId)));
+      nav.push(
+          MaterialPageRoute(builder: (_) => JeuDetailScreen(jeuId: jeuId)));
       return;
     }
     final onglet = ongletJeuAOuvrir(donnees);
     if (onglet != null && !(user?.isComptePrestataire ?? false)) {
       context.read<NotificationProvider>().charger();
-      nav.push(MaterialPageRoute(builder: (_) => JeuxScreen(ongletInitial: onglet)));
+      nav.push(
+          MaterialPageRoute(builder: (_) => JeuxScreen(ongletInitial: onglet)));
       return;
     }
     // Déjà affiché : pas de second écran par-dessus

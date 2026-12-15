@@ -43,7 +43,17 @@ int? jeuAOuvrir(Map<String, dynamic> data) {
 String? ongletJeuAOuvrir(Map<String, dynamic> data) {
   if (data['type']?.toString() != 'jeu') return null;
   final e = data['ecran']?.toString() ?? '';
-  return const ['defis', 'pronostics', 'tickets', 'gains'].contains(e) ? e : null;
+  return const ['defis', 'pronostics', 'tickets', 'gains'].contains(e)
+      ? e
+      : null;
+}
+
+/// Actualités (nouvelle publication, commentaire, réponse, validation) :
+/// la publication s'ouvre (`actualite_id` dans les données). null sinon.
+int? actualiteAOuvrir(Map<String, dynamic> data) {
+  if (data['type']?.toString() != 'actualite') return null;
+  final id = int.tryParse(data['actualite_id']?.toString() ?? '');
+  return id != null && id > 0 ? id : null;
 }
 
 /// Compte repas (recharge, régularisation, remboursement, reçu annulé ;
