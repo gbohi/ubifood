@@ -635,6 +635,7 @@ class Notification(models.Model):
         ('planning_equipe',  'Planning des équipes'),
         ('suivi_repas',      'Suivi du repas'),
         ('jeu',              'Jeux'),
+        ('actualite',        'Actualités'),
         ('info',             'Information'),
     ]
 
@@ -1846,3 +1847,176 @@ class BadgeAcces(models.Model):
     class Meta:
         db_table = 'badge_acces'
         ordering = ['-associe_le', '-id']
+
+
+# ══════════════════════════════════════════════════════════════
+# ACTUALITÉS (fil d'actualités interne, voir actualites.py)
+# ══════════════════════════════════════════════════════════════
+
+def _droits_actualites_defaut():
+    """Droits par rôle : publier, sans validation, modérer."""
+    return {
+        'admin':        {'publier': True,  'sans_validation': True,  'moderer': True},
+        'communication': {'publier': True, 'sans_validation': True,  'moderer': True},
+        'gestionnaire': {'publier': True,  'sans_validation': True,  'moderer': False},
+        'employe':      {'publier': False, 'sans_validation': False, 'moderer': False},
+    }
+
+
+class ParametresActualites(models.Model):
+    """Réglages des actualités (une seule ligne)."""
+    actif                 = models.BooleanField(default=True)
+    jaime_actifs          = models.BooleanField(default=True)
+    commentaires_actifs   = models.BooleanField(default=True)
+    restriction_agences   = models.BooleanField(default=True)
+    videos_hebergees      = models.BooleanField(default=True)
+    liens_video           = models.BooleanField(default=True)
+    notifier_publication  = models.BooleanField(default=True)
+    video_max_mo          = models.PositiveSmallIntegerField(default=50)
+    video_max_secondes    = models.PositiveSmallIntegerField(default=180)
+    document_max_mo       = models.PositiveSmallIntegerField(default=10)
+    droits                = models.JSONField(default=_droits_actualites_defaut)
+    updated_at            = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'parametres_actualites'
+
+    @classmethod
+    def charger(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class CategorieActualite(models.Model):
+    libelle = models.CharField(max_length=60, unique=True)
+    ordre   = models.PositiveSmallIntegerField(default=0)
+    actif   = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'categorie_actualite'
+        ordering = ['ordre', 'libelle']
+
+    def __str__(self):
+        return self.libelle
+
+
+class DroitActualite(models.Model):
+    """Exception par personne aux droits de son rôle (publier oui / non, avec ou sans validation)."""
+    user            = models.OneToOneField(User, on_delete=models.CASCADE, related_name='droit_actualites')
+    publier         = models.BooleanField(default=True)
+    sans_validation = models.BooleanField(default=False)
+    cree_par        = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at      = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'droit_actualite'
+
+
+class Actualite(models.Model):
+    STATUT_CHOICES = [
+        ('brouillon',  'Brouillon'),
+        ('en_attente', 'En attente de validation'),
+        ('publiee',    'Publiée'),
+        ('refusee',    'Refusée'),
+        ('masquee',    'Masquée'),
+    ]
+    auteur              = models.ForeignKey(User, on_delete=models.CASCADE, related_name='actualites')
+    texte               = models.TextField(max_length=5000, blank=True)
+    categorie           = models.ForeignKey(CategorieActualite, on_delete=models.SET_NULL, null=True, blank=True,
+                                            related_name='actualites')
+    # Public : vide = toutes les agences
+    agences             = models.ManyToManyField('Agence', blank=True, related_name='actualites')
+    statut              = models.CharField(max_length=12, choices=STATUT_CHOICES, default='publiee', db_index=True)
+    publie_le           = models.DateTimeField(default=timezone.now, db_index=True)
+    retirer_le          = models.DateTimeField(null=True, blank=True)
+    epinglee            = models.BooleanField(default=False)
+    jaime_actifs        = models.BooleanField(default=True)
+    commentaires_actifs = models.BooleanField(default=True)
+    notifier            = models.BooleanField(default=True)
+    notifiee            = models.BooleanField(default=False)    # notification de publication envoyée
+    video_lien          = models.URLField(max_length=300, blank=True)
+    motif_refus         = models.CharField(max_length=255, blank=True)
+    modere_par          = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    modere_le           = models.DateTimeField(null=True, blank=True)
+    created_at          = models.DateTimeField(auto_now_add=True)
+    updated_at          = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'actualite'
+        ordering = ['-epinglee', '-publie_le', '-id']
+
+
+class PieceActualite(models.Model):
+    TYPE_CHOICES = [('image', 'Image'), ('video', 'Vidéo'), ('document', 'Document')]
+    actualite = models.ForeignKey(Actualite, on_delete=models.CASCADE, related_name='pieces')
+    # Hors de /media/ public : servi par l'API après contrôle des droits
+    fichier   = models.FileField(upload_to='actualites_prive/%Y/%m/')
+    type      = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    nom       = models.CharField(max_length=255)
+    taille    = models.PositiveIntegerField(default=0)
+    ordre     = models.PositiveSmallIntegerField(default=0)
+    telechargements = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'piece_actualite'
+        ordering = ['ordre', 'id']
+
+
+class CommentaireActualite(models.Model):
+    actualite  = models.ForeignKey(Actualite, on_delete=models.CASCADE, related_name='commentaires')
+    auteur     = models.ForeignKey(User, on_delete=models.CASCADE, related_name='commentaires_actualites')
+    parent     = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='reponses')
+    texte      = models.TextField(max_length=2000)
+    masque     = models.BooleanField(default=False)
+    masque_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'commentaire_actualite'
+        ordering = ['created_at', 'id']
+
+
+class JaimeActualite(models.Model):
+    """J'aime sur une publication (commentaire vide) ou sur un commentaire."""
+    user        = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    actualite   = models.ForeignKey(Actualite, on_delete=models.CASCADE, related_name='jaimes')
+    commentaire = models.ForeignKey(CommentaireActualite, on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name='jaimes')
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'jaime_actualite'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'actualite'], condition=models.Q(commentaire__isnull=True),
+                                    name='jaime_actualite_unique'),
+            models.UniqueConstraint(fields=['user', 'commentaire'], condition=models.Q(commentaire__isnull=False),
+                                    name='jaime_commentaire_unique'),
+        ]
+
+
+class VueActualite(models.Model):
+    user       = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    actualite  = models.ForeignKey(Actualite, on_delete=models.CASCADE, related_name='vues')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'vue_actualite'
+        unique_together = ('user', 'actualite')
+
+
+class SignalementActualite(models.Model):
+    STATUT_CHOICES = [('ouvert', 'À traiter'), ('masque', 'Contenu masqué'), ('ignore', 'Ignoré')]
+    user        = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    actualite   = models.ForeignKey(Actualite, on_delete=models.CASCADE, related_name='signalements')
+    commentaire = models.ForeignKey(CommentaireActualite, on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name='signalements')
+    motif       = models.CharField(max_length=255, blank=True)
+    statut      = models.CharField(max_length=8, choices=STATUT_CHOICES, default='ouvert')
+    traite_par  = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    traite_le   = models.DateTimeField(null=True, blank=True)
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'signalement_actualite'
+        ordering = ['-created_at']

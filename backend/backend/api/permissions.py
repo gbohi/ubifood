@@ -41,6 +41,7 @@ ROLE_PRESTATAIRE    = 'prestataire'
 ROLE_AGENT_COMPTOIR = 'agent_comptoir'
 ROLE_CAISSIER       = 'caissier'
 ROLE_COMPTABILITE   = 'comptabilite'
+ROLE_COMMUNICATION  = 'communication'      # Communication / RH : actualités
 
 ADMIN_ROLES        = {ROLE_SUPER_ADMIN, ROLE_ADMIN}
 GESTIONNAIRE_ROLES = ADMIN_ROLES | {ROLE_GESTIONNAIRE}
@@ -53,6 +54,7 @@ LIBELLES_ROLES = {
     ROLE_GESTIONNAIRE: 'Gestionnaire', ROLE_EMPLOYE: 'Employé',
     ROLE_PRESTATAIRE: 'Prestataire (responsable)', ROLE_AGENT_COMPTOIR: 'Agent de comptoir',
     ROLE_CAISSIER: 'Caissier', ROLE_COMPTABILITE: 'Comptabilité',
+    ROLE_COMMUNICATION: 'Communication / RH',
 }
 
 

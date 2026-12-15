@@ -19,5 +19,7 @@ class Command(BaseCommand):
         from api.defis import taches_defis
         from api.pronostics import taches_pronostics
         self.stdout.write(f"Défis : {taches_defis()} ; pronostics : {taches_pronostics()}")
+        from api.actualites import publier_programmees
+        self.stdout.write(f"Actualités programmées publiées : {publier_programmees()}")
         from api.pdf_rapport import notifier_rapport_mensuel
         self.stdout.write(f"Rapport mensuel : {notifier_rapport_mensuel()} notification(s)")

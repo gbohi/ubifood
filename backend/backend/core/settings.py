@@ -255,6 +255,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 # Au-delà, un fichier reçu est écrit dans un fichier temporaire (pas en mémoire) :
 # indispensable pour l'APK (jusqu'à 200 Mo) avec plusieurs workers Gunicorn.
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+# Fichiers des actualités : servis par Nginx (X-Accel-Redirect, lecture des vidéos
+# par morceaux) après contrôle des droits par Django ; en local, par Django
+ACTUALITES_X_ACCEL = config('ACTUALITES_X_ACCEL', default=not DEBUG, cast=bool)
 
 
 # ============================================================

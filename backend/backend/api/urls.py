@@ -7,6 +7,7 @@ from .views import *
 from .accueil import AccueilView
 from .planning import PlanningView
 from .tarifs_grille import GrilleTarifsView
+from . import actualites as actus
 from . import jeux, gains, defis, pronostics, tickets, suspensions, dupliquer, badges, supplements
 from .suivi_repas import (
     PonctualiteView, PreferencesSuiviView, PrestataireIncidentView, PrestataireSuiviEtapeView, PrestataireSuiviView,
@@ -313,6 +314,25 @@ urlpatterns = [
     path('api/admin/badges/sans-badge/', badges.SansBadgeView.as_view(), name='admin-badges-sans-badge'),
     path('api/admin/badges/import/', badges.ImportBadgesView.as_view(), name='admin-badges-import'),
     path('api/admin/badges/tester/', badges.TesterBadgeView.as_view(), name='admin-badges-tester'),
+    # Actualités (api/actualites.py)
+    path('api/actualites/', actus.ActualitesView.as_view(), name='actualites'),
+    path('api/actualites/droits/', actus.DroitsView.as_view(), name='actualites-droits'),
+    path('api/actualites/nouveautes/', actus.NouveautesView.as_view(), name='actualites-nouveautes'),
+    path('api/actualites/vues/', actus.VuesView.as_view(), name='actualites-vues'),
+    path('api/actualites/moderation/', actus.ModerationView.as_view(), name='actualites-moderation'),
+    path('api/actualites/signalements/traiter/', actus.SignalementsTraiterView.as_view(), name='actualites-signalements'),
+    path('api/actualites/parametres/', actus.ParametresView.as_view(), name='actualites-parametres'),
+    path('api/actualites/exceptions/', actus.ExceptionsView.as_view(), name='actualites-exceptions'),
+    path('api/actualites/exceptions/<int:pk>/', actus.ExceptionsView.as_view(), name='actualites-exception'),
+    path('api/actualites/fichiers/<int:pk>/', actus.FichierView.as_view(), name='actualites-fichier'),
+    path('api/actualites/commentaires/<int:pk>/', actus.CommentaireView.as_view(), name='actualites-commentaire'),
+    *[path(f'api/actualites/commentaires/<int:pk>/{a}/', actus.CommentaireActionView.as_view(action=a),
+           name=f'actualites-commentaire-{a}') for a in ('jaime', 'masquer', 'signaler')],
+    path('api/actualites/<int:pk>/', actus.ActualiteView.as_view(), name='actualite'),
+    path('api/actualites/<int:pk>/jaime/', actus.JaimeView.as_view(), name='actualite-jaime'),
+    path('api/actualites/<int:pk>/commentaires/', actus.CommentairesView.as_view(), name='actualite-commentaires'),
+    path('api/actualites/<int:pk>/signaler/', actus.SignalerView.as_view(), name='actualite-signaler'),
+    path('api/actualites/<int:pk>/moderer/', actus.ModererView.as_view(), name='actualite-moderer'),
     *[path(f'api/admin/badges/<int:pk>/{a}/', badges.AdminBadgeActionView.as_view(action=a), name=f'admin-badge-{a}')
       for a in ('perdu', 'dissocier', 'reactiver')],
     # Suppléments (desserts…) : familles et supplément d'une commande
