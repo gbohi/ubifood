@@ -923,7 +923,7 @@ class PermissionsCaisseTests(_CaisseBase):
         def chercher(q):
             return c.get(f'{API}/caisse/employes/', {'q': q})
         # Badge posé (10D, W26, AZERTY sans majuscule) : l'employé du badge, seul
-        for lu in ('0004252688', '064,58384', "ààà'é(é-__"):
+        for lu in ('0004252688', '064,58384', "ààà'é(é-__", "à-',(_\"_'"):
             r = chercher(lu)
             self.assertEqual(r.status_code, 200, (lu, r.data))
             self.assertEqual(([x['matricule'] for x in r.data['resultats']], r.data['par_badge']), (['emp1'], True))

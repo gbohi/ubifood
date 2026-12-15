@@ -195,13 +195,23 @@ export class MesMenusComponent implements OnInit {
     return this.plats.filter(p => p.agences.includes(this.compo?.agence ?? -1) && (!q || p.nom.toLowerCase().includes(q)));
   }
 
+  /** Équipes sans menu ce jour-là (un menu par équipe : jour, nuit…) */
+  equipesLibres(date: string): { id: number; libelle: string }[] {
+    const prises = new Set(this.menusDuJour(date).map(m => m.typeequipe));
+    return this.typesEquipes.filter(t => !prises.has(t.id));
+  }
+
+  libelleEquipe(id: number | null | undefined): string {
+    return this.typesEquipes.find(t => t.id === id)?.libelle ?? '';
+  }
+
   ouvrirCompo(date: string, menu: MenuPresta | null = null): void {
     if (!this.agenceId) return;
     this.erreurCompo = null;
     this.rechercheCompo = '';
     this.compo = {
       menu, date, agence: this.agenceId,
-      typeequipe: menu?.typeequipe ?? this.typesEquipes[0]?.id ?? null,
+      typeequipe: menu?.typeequipe ?? this.equipesLibres(date)[0]?.id ?? this.typesEquipes[0]?.id ?? null,
       choisis: menu ? menu.menu_plats.map(mp => mp.plat.id) : [],
     };
     this.compoModal?.show();

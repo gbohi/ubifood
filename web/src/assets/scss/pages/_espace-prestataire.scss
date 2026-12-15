@@ -285,6 +285,7 @@
   display: flex; gap: 4px; align-items: center; justify-content: center; width: 100%;
   &:hover { background: #EAFBF1; }
   &.ep-ajouter-copie { border-color: var(--ubi-bord); background: #fff; color: var(--ubi-navy2); border-style: solid; }
+  &.ep-ajouter-equipe { margin-top: 8px; }
 }
 .ep-jour-vide { display: flex; flex-direction: column; gap: 8px; flex: 1; small { margin-top: auto; font-size: 11px; } }
 .ep-menu-pied {

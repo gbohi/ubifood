@@ -2067,6 +2067,17 @@ class MenusPrestataireTests(_EspacePrestataireBase):
         return {'date_menu': str(timezone.localdate() + timedelta(days=jours)), 'agence': self.agence.id,
                 'typeequipe': self.typeequipe.id, 'plat_ids': [self.plat_a.id], **extra}
 
+    def test_menu_jour_et_menu_nuit_le_meme_jour(self):
+        nuit = TypeEquipe.objects.create(libelle='Nuit')
+        client = self.client_pour(self.resp_a)
+        with patch('api.signals._en_arriere_plan', _synchrone):
+            r1 = client.post(f'{API}/prestataire/menus/', self.data_menu(), format='json')
+            r2 = client.post(f'{API}/prestataire/menus/', self.data_menu(typeequipe=nuit.id), format='json')
+            r3 = client.post(f'{API}/prestataire/menus/', self.data_menu(typeequipe=nuit.id), format='json')
+        self.assertEqual((r1.status_code, r2.status_code), (201, 201), r2.data)
+        self.assertEqual(r3.status_code, 400)          # une équipe : un seul menu ce jour-là
+        self.assertIn('existe déjà', str(r3.data))
+
     def test_publication_automatique_et_notification(self):
         from .models import MenuHistorique, Notification
         client = self.client_pour(self.resp_a)

@@ -107,7 +107,7 @@
               }
               @for (m of jour.menus; track m.id) {
                 <div class="ce-cal-menu">
-                  @if (jour.menus.length > 1 && m.typeequipe) { <div class="ce-cal-equipe">{{ m.typeequipe }}</div> }
+                  @if ((jour.menus.length > 1 || typeEquipes.length > 1) && m.typeequipe) { <div class="ce-cal-equipe">{{ m.typeequipe }}</div> }
                   @if (etats.get(m.id); as e) {
                     @if (e.prestataire || e.masque || !e.publie) {
                       <div class="ce-cal-statut">
@@ -151,6 +151,11 @@
                     }
                   </div>
                 </div>
+              }
+              @if (jour.menus.length && jour.ouvert !== false && !estPasse(jour.date) && equipesLibres(jour).length) {
+                <button type="button" class="ce-lien-mini ce-cal-autre-equipe" (click)="ouvrirCreation(ag, jour.date, equipesLibres(jour)[0].id)">
+                  <i class="ri-add-line"></i>Menu {{ equipesLibres(jour).length === 1 ? equipesLibres(jour)[0].libelle : 'd’une autre équipe' }}
+                </button>
               }
             </div>
           }

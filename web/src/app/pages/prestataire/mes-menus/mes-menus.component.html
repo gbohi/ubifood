@@ -56,7 +56,7 @@
 
           @for (m of menusDuJour(d); track m.id) {
             <div class="ep-menu" [class.ep-menu-masque]="m.masque" [class.ep-menu-brouillon]="!m.publie">
-              @if (menusDuJour(d).length > 1) { <div class="ep-menu-equipe">{{ m.typeequipe_libelle }}</div> }
+              @if (typesEquipes.length > 1 || menusDuJour(d).length > 1) { <div class="ep-menu-equipe">{{ m.typeequipe_libelle }}</div> }
               @for (mp of m.menu_plats; track mp.id) {
                 <div class="ep-menu-plat">
                   @if (photo(mp.plat); as url) { <img class="ep-ph" [src]="url" [alt]="mp.plat.nom"> }
@@ -90,6 +90,12 @@
                 }
               </footer>
             </div>
+          }
+
+          @if (menusDuJour(d).length > 0 && estOuvert(d) && equipesLibres(d).length) {
+            <button type="button" class="ep-ajouter ep-ajouter-equipe" (click)="ouvrirCompo(d)">
+              <i class="ri-add-line"></i>@if (equipesLibres(d).length === 1) { Menu {{ equipesLibres(d)[0].libelle }} } @else { Menu d’une autre équipe }
+            </button>
           }
 
           @if (menusDuJour(d).length === 0 && estOuvert(d)) {
@@ -134,14 +140,14 @@
     <div class="modal-content ep-modal">
       @if (compo; as c) {
         <div class="modal-header">
-          <h5 class="modal-title" id="compoTitre"><i class="ri-calendar-2-line"></i>Menu du {{ libelleJour(c.date) }} · {{ agence?.nom }}</h5>
+          <h5 class="modal-title" id="compoTitre"><i class="ri-calendar-2-line"></i>Menu du {{ libelleJour(c.date) }} · {{ agence?.nom }}@if (c.menu && typesEquipes.length > 1) { · {{ libelleEquipe(c.typeequipe) }} }</h5>
           <button type="button" class="btn-close" aria-label="Fermer" (click)="compoModal.hide()"></button>
         </div>
         <div class="modal-body">
           @if (typesEquipes.length > 1 && !c.menu) {
             <label class="ep-lab" for="compo-equipe">Équipe</label>
             <select id="compo-equipe" class="form-select mb-3" [(ngModel)]="c.typeequipe">
-              @for (t of typesEquipes; track t.id) { <option [ngValue]="t.id">{{ t.libelle }}</option> }
+              @for (t of equipesLibres(c.date); track t.id) { <option [ngValue]="t.id">{{ t.libelle }}</option> }
             </select>
           }
           <div class="d-flex justify-content-between align-items-center mb-2 gap-2">

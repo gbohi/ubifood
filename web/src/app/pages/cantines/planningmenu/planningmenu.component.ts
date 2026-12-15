@@ -279,11 +279,17 @@ export class PlanningMenuComponent implements OnInit {
 
   // ── Création rapide d'un menu ────────────────────────────────
 
-  ouvrirCreation(agence: PlanningAgence, date: string): void {
+  /** Équipes sans menu ce jour-là (un menu par équipe : jour, nuit…) */
+  equipesLibres(jour: { menus: { typeequipe_id: number }[] }): { id: number; libelle: string }[] {
+    const prises = new Set(jour.menus.map(m => m.typeequipe_id));
+    return this.typeEquipes.filter((t: any) => !prises.has(t.id));
+  }
+
+  ouvrirCreation(agence: PlanningAgence, date: string, equipe?: number): void {
     this.creationErreur = null;
     this.creation = {
       date, agence,
-      typeequipe: this.filtreEquipe || String(this.typeEquipes[0]?.id ?? ''),
+      typeequipe: equipe ? String(equipe) : (this.filtreEquipe || String(this.typeEquipes[0]?.id ?? '')),
       plats: [], choisis: new Set<number>(),
     };
     this.creerModal?.show();
