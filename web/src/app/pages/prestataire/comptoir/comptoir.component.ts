@@ -14,6 +14,8 @@ import {
   JOURS_FR, couleur, initiales, messageErreur, urlMedia, versDate,
 } from 'src/app/core/services/espace-prestataire/espace-prestataire.service';
 
+/** Même badge relu (resté posé sur le lecteur) : ignoré pendant ce délai (ms) */
+const DOUBLE_LECTURE_MS = 5000;
 /** Intervalle moyen maximal entre deux frappes d'un lecteur de badge (ms) */
 const SEUIL_SCAN_MS = 35;
 
@@ -140,10 +142,21 @@ export class ComptoirComponent implements OnInit, OnDestroy {
     this.rechercher();
   }
 
+  /** Dernière lecture par le lecteur (badge resté posé : relu, ignoré pendant 5 s) */
+  private derniereLecture: { code: string; t: number } | null = null;
+
   rechercher(): void {
     const b = this.badge.trim();
     if (!b || this.enRecherche) return;
     this.mode = this.modeDetecte();
+    if (this.mode === 'scan') {
+      const t = performance.now();
+      if (this.derniereLecture && this.derniereLecture.code === b && t - this.derniereLecture.t < DOUBLE_LECTURE_MS) {
+        this.badge = '';
+        return;
+      }
+      this.derniereLecture = { code: b, t };
+    }
     this.enRecherche = true;
     this.erreurRecherche = null;
     this.codeErreur = null;

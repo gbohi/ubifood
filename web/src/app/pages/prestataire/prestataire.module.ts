@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ModalModule } from 'ngx-bootstrap/modal';
 
 import { SharedModule } from 'src/app/shared/shared.module';
+import { ChiffresLecteurDirective } from 'src/app/shared/lecteur-badge/chiffres-lecteur.directive';
 import { IndicateursPlatsComponent } from 'src/app/shared/indicateurs-plats/indicateurs-plats.component';
 import { StatsComplementsComponent } from 'src/app/shared/stats-complements/stats-complements.component';
 import { PrestataireRoutingModule } from './prestataire-routing.module';
@@ -46,6 +47,7 @@ import { HistoriqueRetraitsComponent } from './historique-retraits/historique-re
     CommonModule,
     FormsModule,
     SharedModule,
+    ChiffresLecteurDirective,
     IndicateursPlatsComponent,
     StatsComplementsComponent,
     ModalModule.forRoot(),

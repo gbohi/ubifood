@@ -4,9 +4,13 @@ utilisent pour les portes (lecteur USB « clavier », sur ordinateur ou
 branché au téléphone Android). Seul le numéro du badge est enregistré ; il
 est masqué à l'écran (4 derniers caractères).
 
-  - Numéro lu en décimal ou en hexadécimal selon le lecteur ou la liste de
-    la sécurité : les deux écritures du même badge sont reconnues (val_dec,
-    val_hex).
+  - Numéro lu en décimal (10D), en hexadécimal (8H) ou au format Wiegand
+    26 bits « site,numéro » (W26, ex. 064,58384) selon le lecteur, la liste
+    de la sécurité ou l'impression sur le badge : toutes les écritures du
+    même badge EM4100 sont reconnues (val_dec, val_hex, val_w26 = 24 bits
+    de poids faible).
+  - Lecteur « clavier » sur un poste ou un téléphone en AZERTY sans
+    verrouillage majuscule : « ààà'é(é-__ » est lu comme « 0004252688 ».
   - Un seul badge actif par employé ; un badge actif n'appartient qu'à un
     seul employé. Remplacer, déclarer perdu, dissocier, réactiver (badge
     perdu retrouvé) ; historique conservé.
@@ -26,6 +30,7 @@ API
   POST admin/badges/<id>/perdu|dissocier|reactiver/
   GET  admin/badges/sans-badge/?agence=   employés sans badge actif
   POST admin/badges/import/           {lignes: [{ligne, matricule, numero}], apercu}
+  POST admin/badges/tester/           {numero} : format lu, badge reconnu / inconnu / perdu
 """
 import re
 from collections import defaultdict
@@ -43,23 +48,86 @@ from .permissions import (
 )
 
 HEXA = re.compile(r'^[0-9A-F]+$')
+# Rangée des chiffres d'un clavier AZERTY sans majuscule (lecteur « clavier » US)
+AZERTY = str.maketrans('à&é"\'(-è_ç', '0123456789')
+SIGNES_AZERTY = set('à&é"\'(è_ç')
+# Wiegand 26 bits écrit « site,numéro » (site 0-255, numéro 0-65535)
+W26 = re.compile(r'^(\d{1,3})\s*[,;/]\s*(\d{1,5})$')
+BAS_24 = 0xFFFFFF
 
 
 def _iso(dt):
     return timezone.localtime(dt).isoformat() if dt else None
 
 
+def corriger_azerty(texte):
+    """« ààà'é(é-__ » (chiffres tapés en AZERTY sans majuscule) → « 0004252688 »."""
+    t = str(texte or '').strip()
+    return t.translate(AZERTY) if any(c in SIGNES_AZERTY for c in t) else t
+
+
+def _w26(texte):
+    """Valeur 24 bits d'un numéro W26 « site,numéro », sinon None."""
+    m = W26.match(str(texte or '').strip())
+    if not m:
+        return None
+    site, carte = int(m.group(1)), int(m.group(2))
+    return (site << 16) | carte if site <= 255 and carte <= 65535 else None
+
+
 def normaliser(numero):
-    """Numéro sans séparateurs, en majuscules (« 04:a1 b2 » → « 04A1B2 »)."""
-    return re.sub(r'[\s:\-\.]', '', str(numero or '')).upper()
+    """
+    Numéro sans séparateurs, en majuscules (« 04:a1 b2 » → « 04A1B2 ») ;
+    chiffres AZERTY corrigés ; W26 gardé « site,numéro » (« 064,58384 »).
+    """
+    t = corriger_azerty(numero)
+    m = W26.match(t)
+    if m and _w26(t) is not None:
+        return f"{int(m.group(1)):03d},{int(m.group(2)):05d}"
+    return re.sub(r'[\s:\-\.]', '', t).upper()
 
 
 def valeurs(numero):
     """(valeur décimale, valeur hexadécimale) du numéro, en texte ('' si impossible)."""
     n = normaliser(numero)
+    w = _w26(n)
+    if w is not None:
+        return str(w), ''
     dec = str(int(n)) if n.isdigit() else ''
     hexa = str(int(n, 16)) if n and HEXA.match(n) else ''
     return dec, hexa
+
+
+def valeur_w26(numero):
+    """24 bits de poids faible du badge (ce que donne le format W26), en texte."""
+    n = normaliser(numero)
+    w = _w26(n)
+    if w is not None:
+        return str(w)
+    dec, hexa = valeurs(n)
+    v = dec or hexa
+    return str(int(v) & BAS_24) if v else ''
+
+
+def format_numero(numero):
+    """Format reconnu : W26, 10D (10 chiffres), 8H (hexadécimal), décimal ou ''."""
+    n = normaliser(numero)
+    if _w26(n) is not None:
+        return 'W26'
+    if n.isdigit():
+        return '10D' if len(n) == 10 else 'Décimal'
+    return '8H' if HEXA.match(n or '-') else ''
+
+
+def ecritures(numero):
+    """Le même badge dans les trois formats (texte complet) ; {} si illisible."""
+    n = normaliser(numero)
+    w = _w26(n)
+    v = w if w is not None else (int(valeurs(n)[0]) if valeurs(n)[0] else None)
+    if v is None:
+        return {}
+    bas = v & BAS_24
+    return {'10D': f"{v:010d}", '8H': f"{v:08X}", 'W26': f"{bas >> 16:03d},{bas & 0xFFFF:05d}"}
 
 
 def masque(numero):
@@ -76,10 +144,19 @@ def trouver(numero, statuts=('actif',)):
     candidats = {v for v in (dec, hexa) if v}
     if not candidats:
         return None
+    # 8 chiffres : peut aussi être un W26 écrit sans virgule (« 06458384 »)
+    if n.isdigit() and len(n) == 8:
+        alt = _w26(f"{n[:3]},{n[3:]}")
+        if alt is not None:
+            candidats.add(str(alt))
     qs = list(BadgeAcces.objects.filter(statut__in=statuts)
               .filter(Q(val_dec__in=candidats) | Q(val_hex__in=candidats)).select_related('user'))
     if not qs:
-        return None
+        # Même badge écrit en W26 d'un côté, en 10D / 8H de l'autre : 24 bits de poids faible
+        bas = {str(int(v) & BAS_24) for v in candidats}
+        qs = list(BadgeAcces.objects.filter(statut__in=statuts, val_w26__in=bas).select_related('user'))
+        if len({b.user_id for b in qs}) != 1:
+            return None
 
     def rang(b):  # même écriture d'abord
         if b.numero == n:
@@ -139,8 +216,8 @@ def associer(employe, numero, par, maintenant=None):
         for ancien in BadgeAcces.objects.select_for_update().filter(user=employe, statut='actif'):
             ancien.statut, ancien.fin_le, ancien.fin_par, ancien.motif = 'remplace', maintenant, par, 'Nouveau badge'
             ancien.save(update_fields=['statut', 'fin_le', 'fin_par', 'motif'])
-        return BadgeAcces.objects.create(user=employe, numero=n, val_dec=dec, val_hex=hexa, associe_le=maintenant,
-                                         associe_par=par)
+        return BadgeAcces.objects.create(user=employe, numero=n, val_dec=dec, val_hex=hexa,
+                                         val_w26=valeur_w26(n), associe_le=maintenant, associe_par=par)
 
 
 def changer_statut(badge, action, par, motif='', maintenant=None):
@@ -341,3 +418,34 @@ class ImportBadgesView(APIView):
             nb[{'a_associer': 'a_associer', 'a_jour': 'a_jour'}.get(r['statut'], 'erreurs')] += 1
             res.append(r)
         return Response({'apercu': apercu, 'lignes': res, **nb, 'total': len(res)})
+
+
+class TesterBadgeView(APIView):
+    """
+    POST admin/badges/tester/ {numero} : « Tester le lecteur ». Format lu, mêmes
+    numéros dans les autres formats (masqués), badge reconnu / perdu / inconnu.
+    Gestionnaires (employés de leurs agences) et administrateurs.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not is_gestionnaire(request.user):
+            raise PermissionDenied("Réservé aux gestionnaires et administrateurs.")
+        from .jeux import agences_actuelles, nom_complet
+        brut = str(request.data.get('numero') or '').strip()
+        n = normaliser(brut)
+        if not n or not any(valeurs(n)):
+            return Response({'lisible': False, 'azerty': brut != corriger_azerty(brut),
+                             'detail': "Numéro illisible : vérifiez que le lecteur est en mode clavier."})
+        b = trouver(n, statuts=('actif', 'perdu'))
+        rep = {'lisible': True, 'format': format_numero(n), 'masque': masque(n),
+               'azerty': brut != corriger_azerty(brut),
+               'ecritures': {k: masque(v) for k, v in ecritures(n).items()},
+               'resultat': 'inconnu', 'employe': None}
+        if b is not None:
+            rep['resultat'] = 'perdu' if b.statut == 'perdu' else 'reconnu'
+            visible = is_admin(request.user) or bool(
+                agences_actuelles([b.user_id]).get(b.user_id, set()) & (agences_gerees(request.user) or set()))
+            rep['employe'] = ({'id': b.user_id, 'nom': nom_complet(b.user), 'matricule': b.user.username}
+                              if visible else {'id': None, 'nom': "Employé d'une autre agence", 'matricule': ''})
+        return Response(rep)

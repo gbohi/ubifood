@@ -47,6 +47,7 @@ import { StatBlocComponent } from './statistiques/stat-bloc.component';
 import { ControleRetraitsComponent } from './controle-retraits/controle-retraits.component';
 import { BadgesComponent } from './badges/badges.component';
 import { BadgeEmployeComponent } from './badges/badge-employe.component';
+import { ChiffresLecteurDirective } from 'src/app/shared/lecteur-badge/chiffres-lecteur.directive';
 import { MonCompteRepasComponent } from './mon-compte-repas/mon-compte-repas.component';
 import { PlanningEquipesComponent } from './planning-equipes/planning-equipes.component';
 import { SuiviLivraisonsComponent } from './suivi-livraisons/suivi-livraisons.component';
@@ -122,7 +123,8 @@ const DEFAULT_DROPZONE_CONFIG: DropzoneConfigInterface = {
     IndicateursPlatsComponent,
     StatsComplementsComponent,
     StatBlocComponent,
-    BadgeEmployeComponent
+    BadgeEmployeComponent,
+    ChiffresLecteurDirective
   ],
   providers: [
     DatePipe,

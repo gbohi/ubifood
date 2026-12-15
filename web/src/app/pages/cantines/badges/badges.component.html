@@ -22,6 +22,7 @@
     <button type="button" class="ep-onglet" [class.on]="onglet === 'associer'" (click)="onglet = 'associer'"><i class="ri-links-line"></i>Association badge par badge</button>
  <button type="button" class="ep-onglet" [class.on]="onglet === 'tous'" (click)="onglet = 'tous'"><i class="ri-team-line"></i>Tous les employés</button>
     <button type="button" class="ep-onglet" [class.on]="onglet === 'importer'" (click)="onglet = 'importer'"><i class="ri-file-excel-2-line"></i>Importer la liste de la sécurité</button>
+    <button type="button" class="ep-onglet" [class.on]="onglet === 'tester'" (click)="onglet = 'tester'"><i class="ri-scan-2-line"></i>Tester le lecteur</button>
   </div>
 
   @if (onglet === 'associer') {
@@ -63,7 +64,7 @@
               <b>{{ envoi ? 'Association…' : 'Posez le badge sur le lecteur' }}</b>
               <small>ou tapez le numéro puis <span class="ce-kbd">Entrée</span></small>
               <!-- type password : le numéro lu n'apparaît jamais en clair -->
-              <input #champNumero type="password" class="form-control bdg-champ" [(ngModel)]="numero" (keydown.enter)="associer()"
+              <input #champNumero type="password" appChiffresLecteur class="form-control bdg-champ" [(ngModel)]="numero" (keydown.enter)="associer()"
                      autocomplete="off" aria-label="Numéro du badge" [disabled]="envoi">
             </div>
             <p class="ep-muted ce-petit mb-0">Un badge ne peut appartenir qu'à un seul employé. Pour remplacer, déclarer perdu ou réactiver un badge
@@ -119,6 +120,54 @@
           } @else {
             <div class="lst-vide"><i class="ri-cursor-line"></i><h5>Choisissez un employé</h5>
               <p>Remplacer un badge, le déclarer perdu, le dissocier ou réactiver un badge retrouvé.</p></div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (onglet === 'tester') {
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="lst-carte bdg-poser">
+          <div class="bdg-attente" (click)="champTest.focus()">
+            <i class="ri-scan-2-line"></i>
+            <b>{{ testEnCours ? 'Lecture…' : 'Posez un badge sur le lecteur' }}</b>
+            <small>Rien n'est enregistré : on vérifie seulement la lecture et le badge</small>
+            <input #champTest type="password" appChiffresLecteur class="form-control bdg-champ" [(ngModel)]="test" (keydown.enter)="tester()"
+                   autocomplete="off" aria-label="Badge à tester" [disabled]="testEnCours">
+          </div>
+          <p class="ep-muted ce-petit mb-0">Formats reconnus : 10D (10 chiffres, ex. 0004252688), 8H (hexadécimal, ex. 0040E410)
+            et W26 « site,numéro » (ex. 064,58384), imprimé sur certains badges. Le même badge est retrouvé quel que soit le format.</p>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="lst-carte p-3">
+          @if (testResultat; as r) {
+            <div class="bdg-test-titre"><b>Dernière lecture</b><small>{{ testHeure }}</small></div>
+            @if (!r.lisible) {
+              <div class="ce-alerte ce-alerte-ro"><i class="ri-error-warning-line"></i><div>{{ r.detail }}</div></div>
+            } @else {
+              <table class="bdg-test">
+                <tr><th>Numéro lu</th><td><b>{{ r.masque }}</b> <span class="lst-tag t-bl">{{ r.format }}</span></td></tr>
+                @for (f of ['10D', '8H', 'W26']; track f) {
+                  <tr><th>Écrit en {{ f }}</th><td>{{ r.ecritures?.[f] || '—' }}</td></tr>
+                }
+                <tr><th>Badge</th><td>
+                  @switch (r.resultat) {
+                    @case ('reconnu') { <span class="lst-tag t-ve"><i class="ri-check-line"></i>Reconnu</span> <b>{{ r.employe?.nom }}</b>@if (r.employe?.matricule) { <small> · {{ r.employe?.matricule }}</small> } }
+                    @case ('perdu') { <span class="lst-tag t-ro"><i class="ri-forbid-line"></i>Déclaré perdu</span> <b>{{ r.employe?.nom }}</b> }
+                    @default { <span class="lst-tag t-or"><i class="ri-question-line"></i>Inconnu</span> <small>à associer à un employé</small> }
+                  }
+                </td></tr>
+              </table>
+              @if (r.azerty) {
+                <div class="ce-alerte ce-alerte-or mt-2"><i class="ri-keyboard-line"></i><div>Le lecteur tape en AZERTY sans majuscule
+                  (« ààà'é(é- » au lieu de chiffres) : UbiFood corrige automatiquement, aucune action n'est nécessaire.</div></div>
+              }
+            }
+          } @else {
+            <div class="lst-vide"><i class="ri-bank-card-2-line"></i><h5>Aucune lecture</h5><p>Posez un badge pour vérifier le lecteur.</p></div>
           }
         </div>
       </div>

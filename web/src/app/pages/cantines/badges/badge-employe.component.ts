@@ -2,6 +2,7 @@
 // masqué), associer / remplacer en posant le badge sur le lecteur, déclarer perdu,
 // dissocier, réactiver un badge perdu retrouvé, historique.
 // API : GET/POST /admin/badges/?user=, POST /admin/badges/{id}/perdu|dissocier|reactiver/.
+import { ChiffresLecteurDirective } from 'src/app/shared/lecteur-badge/chiffres-lecteur.directive';
 import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ export interface BadgeAccesJson {
 @Component({
   selector: 'app-badge-employe',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ChiffresLecteurDirective],
   template: `
 <div class="bdg-fiche">
   @if (chargement) {
@@ -40,7 +41,7 @@ export interface BadgeAccesJson {
       <div class="bdg-saisie">
         <label class="form-label small mb-1">{{ actif ? 'Nouveau badge (remplace le badge actif)' : 'Badge à associer' }} : posez-le sur le lecteur</label>
         <div class="d-flex gap-2">
-          <input #champ type="password" class="form-control form-control-sm" [(ngModel)]="numero" (keydown.enter)="$event.preventDefault(); associer()"
+          <input #champ type="password" appChiffresLecteur class="form-control form-control-sm" [(ngModel)]="numero" (keydown.enter)="$event.preventDefault(); associer()"
                  autocomplete="off" placeholder="Badge sur le lecteur, ou numéro + Entrée" aria-label="Numéro du badge" [disabled]="envoi">
           <button type="button" class="btn btn-sm btn-success" [disabled]="!numero.trim() || envoi" (click)="associer()">Associer</button>
           <button type="button" class="btn btn-sm btn-light" (click)="saisie = false; numero = ''">Annuler</button>

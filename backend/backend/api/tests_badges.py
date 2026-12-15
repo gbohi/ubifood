@@ -111,3 +111,51 @@ class BadgesTests(_EspacePrestataireBase):
         self.assertIsNone(r.data['badge'])
         self.assertEqual(r.data['perdu']['statut'], 'perdu')
         self.assertIsNone(B.trouver('0012345678'))
+
+
+class FormatsBadgeTests(_EspacePrestataireBase):
+    """Badge EM4100 0004252688 = 0040E410 (8H) = 064,58384 (W26) ; lecteur en AZERTY sans majuscule."""
+
+    def test_azerty_sans_majuscule(self):
+        self.assertEqual(B.corriger_azerty("ààà'é(é-__"), '0004252688')
+        self.assertEqual(B.normaliser("ààà'é(é-__"), '0004252688')
+        B.associer(self.employe, '0004252688', self.admin)
+        self.assertEqual(B.trouver("ààà'é(é-__").user, self.employe)
+
+    def test_w26_et_10d_meme_badge(self):
+        self.assertEqual(B.normaliser('64, 58384'), '064,58384')
+        self.assertEqual(B.format_numero('064,58384'), 'W26')
+        self.assertEqual(B.format_numero('0004252688'), '10D')
+        self.assertEqual(B.ecritures('0004252688'), {'10D': '0004252688', '8H': '0040E410', 'W26': '064,58384'})
+        b = B.associer(self.employe, '064,58384', self.admin)          # liste de la sécurité en W26
+        self.assertEqual(b.val_w26, '4252688')
+        for lu in ('0004252688', '0040E410', '06458384', "ààà'é(é-__"):
+            self.assertEqual(B.trouver(lu).user, self.employe, lu)
+        with self.assertRaises(Exception):
+            B.associer(self.employe2, '0004252688', self.admin)        # même badge, autre écriture
+
+    def test_10d_avec_site_au_dela_de_24_bits(self):
+        # Badge dont le 10D dépasse 24 bits : le W26 imprimé n'en garde que les 24 bits de poids faible
+        B.associer(self.employe, '3221225472', self.admin)             # 0xC0000000
+        B.associer(self.employe2, '1073807360', self.admin)            # 0x40010000 → W26 001,00000
+        self.assertEqual(B.trouver('001,00000').user, self.employe2)
+
+    def test_tester_le_lecteur(self):
+        url = f'{API}/admin/badges/tester/'
+        self.assertEqual(self.client_pour(self.employe).post(url, {'numero': '1'}, format='json').status_code, 403)
+        g = self.client_pour(self.gestionnaire)
+        r = g.post(url, {'numero': "ààà'é(é-__"}, format='json').data
+        self.assertEqual((r['lisible'], r['format'], r['azerty'], r['resultat']), (True, '10D', True, 'inconnu'))
+        self.assertEqual(r['ecritures']['W26'], '•••• 8384')
+        B.associer(self.employe, '064,58384', self.admin)
+        r = self.client_pour(self.admin).post(url, {'numero': '0004252688'}, format='json').data
+        self.assertEqual((r['resultat'], r['employe']['matricule']), ('reconnu', self.employe.username))
+        self.assertFalse(g.post(url, {'numero': '???'}, format='json').data['lisible'])
+
+    def test_comptoir_lecture_azerty(self):
+        menu = self.menu_du_jour()
+        Commande.objects.create(user=self.employe, menu=menu, plat=self.plat_a)
+        B.associer(self.employe, '064,58384', self.admin)
+        r = self.client_pour(self.agent_a).get(f'{API}/prestataire/comptoir/recherche/', {'carte': "ààà'é(é-__"})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['employe']['matricule'], self.employe.username)

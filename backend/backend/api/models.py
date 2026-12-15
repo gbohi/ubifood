@@ -1833,6 +1833,9 @@ class BadgeAcces(models.Model):
     numero      = models.CharField(max_length=40)
     val_dec     = models.CharField(max_length=60, blank=True, db_index=True)
     val_hex     = models.CharField(max_length=60, blank=True, db_index=True)
+    # 24 bits de poids faible (format W26 « site,numéro ») : rapproche un badge
+    # enregistré en W26 d'une lecture en 10D / 8H, et inversement
+    val_w26     = models.CharField(max_length=20, blank=True, db_index=True)
     statut      = models.CharField(max_length=10, choices=STATUT_CHOICES, default='actif')
     associe_le  = models.DateTimeField(default=timezone.now)
     associe_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')

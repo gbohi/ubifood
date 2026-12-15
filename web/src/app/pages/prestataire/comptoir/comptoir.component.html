@@ -55,7 +55,7 @@
       <div class="ce-scan">
         <i class="ri-qr-scan-2-line ce-scan-ic"></i>
         <div class="ce-scan-in">
-          <input #champBadge type="text" [(ngModel)]="badge" (keydown)="onKeydown($event)" (paste)="onPaste()"
+          <input #champBadge type="text" appChiffresLecteur [(ngModel)]="badge" (keydown)="onKeydown($event)" (paste)="onPaste()"
                  placeholder="Posez le badge, scannez le QR code ou saisissez le matricule…" aria-label="Badge, QR code ou matricule"
                  autocomplete="off" autofocus [disabled]="enRecherche">
           <small>Badge d'accès sur le lecteur, QR code ou matricule — validation avec <span class="ce-kbd">Entrée</span></small>

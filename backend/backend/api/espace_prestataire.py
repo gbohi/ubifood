@@ -1050,6 +1050,10 @@ class ComptoirRechercheView(APIView):
                                  'detail': "Le badge d'accès est obligatoire au comptoir : demandez à l'employé de poser son badge."},
                                 status=status.HTTP_400_BAD_REQUEST)
             employe = User.objects.filter(username__iexact=badge, prestataire__isnull=True).first()
+            if employe is None and bdg.corriger_azerty(badge) != badge:
+                # Matricule tapé en AZERTY sans majuscule (« é(é& » → « 2521 »)
+                employe = User.objects.filter(username__iexact=bdg.corriger_azerty(badge),
+                                              prestataire__isnull=True).first()
         if employe is None:
             return Response({'detail': f"Aucun employé trouvé avec le matricule « {badge} »."},
                             status=status.HTTP_404_NOT_FOUND)

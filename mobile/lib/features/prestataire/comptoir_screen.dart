@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/prestataire_service.dart';
+import '../../core/utils/lecteur_badge.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../shared/models/prestataire_models.dart';
 import '../../shared/providers/app_provider.dart';
@@ -78,7 +79,8 @@ class _ComptoirScreenState extends State<ComptoirScreen> {
       }
       return false;
     }
-    final c = e.character;
+    // Chiffre de la touche physique : correct même en AZERTY sans majuscule
+    final c = caractereLecteur(e);
     if (c == null || c.length != 1 || c.codeUnitAt(0) < 32) return false;
     if (!rapide) {
       _lecture.clear();
@@ -91,9 +93,21 @@ class _ComptoirScreenState extends State<ComptoirScreen> {
     return !champActif;
   }
 
+  /// Dernière lecture (badge resté posé : relu, ignoré pendant 5 s)
+  String? _dernierCode;
+  DateTime? _derniereLecture;
+
   void _lireBadge(String code) {
     final comptoir = context.read<ComptoirProvider>();
     if (comptoir.occupe) return;
+    final maintenant = DateTime.now();
+    if (code == _dernierCode &&
+        _derniereLecture != null &&
+        maintenant.difference(_derniereLecture!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _dernierCode = code;
+    _derniereLecture = maintenant;
     setState(() {
       _scanMode = false;
       _matriculeCtrl.clear();
@@ -405,6 +419,7 @@ class _ComptoirScreenState extends State<ComptoirScreen> {
             child: TextField(
               controller: _matriculeCtrl,
               focusNode: _focusMatricule,
+              inputFormatters: const [ChiffresAzertyFormatter()],
               textInputAction: TextInputAction.search,
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(

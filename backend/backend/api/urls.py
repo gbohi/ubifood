@@ -312,6 +312,7 @@ urlpatterns = [
     path('api/admin/badges/', badges.AdminBadgesView.as_view(), name='admin-badges'),
     path('api/admin/badges/sans-badge/', badges.SansBadgeView.as_view(), name='admin-badges-sans-badge'),
     path('api/admin/badges/import/', badges.ImportBadgesView.as_view(), name='admin-badges-import'),
+    path('api/admin/badges/tester/', badges.TesterBadgeView.as_view(), name='admin-badges-tester'),
     *[path(f'api/admin/badges/<int:pk>/{a}/', badges.AdminBadgeActionView.as_view(action=a), name=f'admin-badge-{a}')
       for a in ('perdu', 'dissocier', 'reactiver')],
     # Suppléments (desserts…) : familles et supplément d'une commande

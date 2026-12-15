@@ -38,7 +38,33 @@ export class BadgesComponent implements OnInit {
   private user = inject(TokenStorageService).getUser();
   private api = `${environment.apiUrl}/api/api/admin/badges`;
 
-  onglet: 'associer' | 'tous' | 'importer' = 'associer';
+  onglet: 'associer' | 'tous' | 'importer' | 'tester' = 'associer';
+
+  // ── Tester le lecteur ──────────────────────────────────────
+  test = '';
+  testEnCours = false;
+  testResultat: {
+    lisible: boolean; format?: string; masque?: string; azerty?: boolean; detail?: string;
+    ecritures?: Record<string, string>; resultat?: 'reconnu' | 'perdu' | 'inconnu';
+    employe?: { id: number | null; nom: string; matricule: string } | null;
+  } | null = null;
+  testHeure = '';
+
+  tester(): void {
+    const numero = this.test.trim();
+    if (!numero || this.testEnCours) return;
+    this.testEnCours = true;
+    this.http.post<any>(`${this.api}/tester/`, { numero }).subscribe({
+      next: r => {
+        this.testEnCours = false; this.test = ''; this.testResultat = r;
+        this.testHeure = new Date().toLocaleTimeString('fr-FR');
+      },
+      error: e => {
+        this.testEnCours = false; this.test = '';
+        this.testResultat = { lisible: false, detail: erreurApi(e, 'Le test a échoué.') };
+      },
+    });
+  }
   agences: any[] = [];
   agence: number | '' = '';
 
