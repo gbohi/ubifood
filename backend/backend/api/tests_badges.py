@@ -159,3 +159,23 @@ class FormatsBadgeTests(_EspacePrestataireBase):
         r = self.client_pour(self.agent_a).get(f'{API}/prestataire/comptoir/recherche/', {'carte': "ààà'é(é-__"})
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['employe']['matricule'], self.employe.username)
+
+
+class BadgeLuCommeSaisieTests(_EspacePrestataireBase):
+    """Badge posé mais lu comme une saisie (?badge=) : reconnu comme badge, pas « matricule introuvable »."""
+
+    def test_badge_recu_comme_matricule(self):
+        menu = self.menu_du_jour()
+        Commande.objects.create(user=self.employe, menu=menu, plat=self.plat_a)
+        B.associer(self.employe, '064,58384', self.admin)
+        agent = self.client_pour(self.agent_a)
+        r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': '0004252688'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['employe']['matricule'], r.data['mode']), (self.employe.username, 'badge'))
+        # Badge obligatoire : accepté aussi (c'est bien un badge)
+        ParametresSociete.objects.update(badge_obligatoire=True)
+        self.assertEqual(agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': '0004252688'}).status_code, 200)
+        # Un vrai matricule reste un matricule
+        ParametresSociete.objects.update(badge_obligatoire=False)
+        r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': self.employe.username})
+        self.assertEqual((r.status_code, r.data['mode']), (200, None))

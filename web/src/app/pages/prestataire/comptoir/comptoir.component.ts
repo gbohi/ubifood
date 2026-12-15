@@ -17,7 +17,7 @@ import {
 /** Même badge relu (resté posé sur le lecteur) : ignoré pendant ce délai (ms) */
 const DOUBLE_LECTURE_MS = 5000;
 /** Intervalle moyen maximal entre deux frappes d'un lecteur de badge (ms) */
-const SEUIL_SCAN_MS = 35;
+const SEUIL_SCAN_MS = 60;
 
 @Component({
   selector: 'app-comptoir-presta',

@@ -1024,6 +1024,13 @@ class ComptoirRechercheView(APIView):
             raise ValidationError({'badge': "Badge ou matricule requis."})
         agence = _agence_comptoir(request)
         parametres = ParametresSociete.charger()
+        if badge and not carte:
+            # Badge posé mais lu comme une saisie (lecteur plus lent que prévu, champ
+            # déjà rempli…) : ce n'est pas un matricule, c'est un numéro de badge connu
+            matricule = User.objects.filter(prestataire__isnull=True).filter(
+                Q(username__iexact=badge) | Q(username__iexact=bdg.corriger_azerty(badge))).exists()
+            if not matricule and bdg.trouver(badge, statuts=('actif', 'perdu')) is not None:
+                badge, carte = '', badge
         if carte and (request.query_params.get('repli') or '') in ('1', 'true'):
             b = bdg.trouver(carte, statuts=('actif', 'perdu'))
             if b is None and User.objects.filter(username__iexact=carte, prestataire__isnull=True).exists():
