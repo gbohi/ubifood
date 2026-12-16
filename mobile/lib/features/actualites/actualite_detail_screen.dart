@@ -209,8 +209,9 @@ class _ActualiteDetailScreenState extends State<ActualiteDetailScreen> {
   }
 
   void _message(String m) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    }
   }
 
   Widget _commentaire(CommentaireActu c, {bool reponse = false}) {

@@ -17,6 +17,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../shared/theme/app_theme.dart';
 import 'actualite_detail_screen.dart';
 import 'actualites_service.dart';
+import 'lecteur_video.dart';
 import 'publier_actualite_screen.dart';
 
 /// « il y a 5 min », « hier », « 12/12/2026 »
@@ -436,10 +437,18 @@ class CarteActualite extends StatelessWidget {
               const SizedBox(height: 8),
               _Images(a.images, complet: complet),
             ],
-            if (a.video != null || (a.videoLien ?? '').isNotEmpty) ...[
+            if (a.video != null) ...[
               const SizedBox(height: 8),
+              // Vidéo hébergée : lue dans l'application
+              LecteurVideo(
+                  key: ValueKey('video-${a.video!.id}'),
+                  actualiteId: a.id,
+                  video: a.video!),
+            ] else if ((a.videoLien ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              // Lien YouTube / Vimeo : ouvert dans l'application correspondante
               InkWell(
-                onTap: () => ouvrirLien(a.video?.url ?? a.videoLien!),
+                onTap: () => ouvrirLien(a.videoLien!),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: Container(

@@ -20,6 +20,7 @@ Actualités : fil d'actualités interne (web et mobile).
     actualites/<id>/commentaires/?depuis= interrogés toutes les quelques
     secondes par le web et le mobile (pas besoin de rafraîchir).
 """
+import logging
 import re
 from datetime import timedelta
 
@@ -37,6 +38,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from .models import (
     Actualite, Agence, CategorieActualite, CommentaireActualite, DroitActualite, JaimeActualite,
@@ -51,7 +53,7 @@ MAX_IMAGES = 10
 MAX_DOCUMENTS = 5
 IMAGE_MAX_MO = 10
 SIGNATURE_SEL = 'actualites-fichier'
-SIGNATURE_DUREE = 12 * 3600
+SIGNATURE_DUREE = 2 * 3600          # liens de fichiers valables 2 heures
 VIDEO_HOTES = re.compile(r'^https?://(www\.|m\.)?(youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com)/', re.I)
 
 
@@ -192,8 +194,13 @@ def verifier_fichiers(fichiers, p, existants=None):
     return res
 
 
+journal = logging.getLogger('ubifood.actualites')
+
+
 def url_fichier(request, piece):
-    jeton = signing.dumps({'p': piece.id}, salt=SIGNATURE_SEL)
+    """Lien signé valable 2 heures, nominatif (identifiant de l'utilisateur à qui il a été remis)."""
+    uid = getattr(getattr(request, 'user', None), 'id', None)
+    jeton = signing.dumps({'p': piece.id, 'u': uid}, salt=SIGNATURE_SEL)
     chemin = f"/api/api/actualites/fichiers/{piece.id}/?s={jeton}"
     return request.build_absolute_uri(chemin) if request is not None else chemin
 
@@ -217,15 +224,35 @@ class FichierView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    def get(self, request, pk):
+    @staticmethod
+    def _utilisateur(request):
+        """Compte connecté (en-tête Authorization de l'application mobile), sinon None."""
         try:
-            donnees = signing.loads(request.query_params.get('s') or '', salt=SIGNATURE_SEL,
-                                    max_age=SIGNATURE_DUREE)
-        except signing.BadSignature:
-            raise PermissionDenied("Lien expiré : rechargez la page.")
-        if donnees.get('p') != pk:
-            raise PermissionDenied("Lien invalide.")
-        piece = get_object_or_404(PieceActualite, pk=pk)
+            res = JWTAuthentication().authenticate(request._request)
+        except Exception:
+            return None
+        return res[0] if res else None
+
+    def get(self, request, pk):
+        piece = get_object_or_404(PieceActualite.objects.select_related('actualite'), pk=pk)
+        user = self._utilisateur(request)
+        if user is not None:
+            # Application mobile : le compte connecté doit pouvoir voir la publication
+            p = ParametresActualites.charger()
+            d = droits(user, p)
+            if not d['acces'] or not peut_voir(user, piece.actualite, d, p):
+                raise NotFound("Fichier introuvable.")
+        else:
+            # Navigateur : lien signé, nominatif, valable 2 heures
+            try:
+                donnees = signing.loads(request.query_params.get('s') or '', salt=SIGNATURE_SEL,
+                                        max_age=SIGNATURE_DUREE)
+            except signing.BadSignature:
+                raise PermissionDenied("Lien expiré : rechargez la page.")
+            if donnees.get('p') != pk:
+                raise PermissionDenied("Lien invalide.")
+            if request.META.get('HTTP_RANGE', 'bytes=0-').startswith('bytes=0-'):
+                journal.info("Fichier d'actualité %s ouvert par lien (remis à l'utilisateur %s)", pk, donnees.get('u'))
         telecharger = request.query_params.get('telecharger') in ('1', 'true')
         if telecharger:
             PieceActualite.objects.filter(pk=pk).update(telechargements=F('telechargements') + 1)

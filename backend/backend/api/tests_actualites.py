@@ -78,6 +78,32 @@ class ActualitesTests(BaseAPITestCase):
         self.assertEqual(self.client.get(url.split('?')[0]).status_code, 403)
         self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_fichier_lien_2_heures_ou_compte_connecte(self):
+        import time
+        from django.core import signing
+        from rest_framework_simplejwt.tokens import AccessToken
+        r = self.publier(self.rh, texte='Vidéo', agences=[self.yop.id], fichiers=[SimpleUploadedFile('poste.pdf', PDF)])
+        doc = self.client_pour(self.emp_yop).get(f"{API}/actualites/{r.data['id']}/").data['documents'][0]
+        url, nu = doc['url'], doc['url'].split('?')[0]
+        # Lien nominatif : il porte l'identifiant de l'employé à qui il a été remis
+        jeton = url.split('s=')[1]
+        self.assertEqual(signing.loads(jeton, salt='actualites-fichier')['u'], self.emp_yop.id)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        # Valable 2 heures, pas davantage
+        maintenant = time.time()
+        with patch('django.core.signing.time.time', return_value=maintenant + 2 * 3600 - 60):
+            self.assertEqual(self.client.get(url).status_code, 200)
+        with patch('django.core.signing.time.time', return_value=maintenant + 2 * 3600 + 60):
+            self.assertEqual(self.client.get(url).status_code, 403)
+        # Application mobile : le compte connecté suffit, sans lien signé
+        jwt = lambda u: {'HTTP_AUTHORIZATION': f'Bearer {AccessToken.for_user(u)}'}
+        self.assertEqual(self.client.get(nu, **jwt(self.emp_yop)).status_code, 200)
+        # … à condition de pouvoir voir la publication (autre agence : refusé, même avec le lien)
+        self.assertEqual(self.client.get(url, **jwt(self.employe)).status_code, 404)
+        # Jeton invalide : on retombe sur le lien signé
+        self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION='Bearer faux').status_code, 200)
+        self.assertEqual(self.client.get(nu, HTTP_AUTHORIZATION='Bearer faux').status_code, 403)
+
     def test_fichier_interdit(self):
         r = self.publier(self.rh, texte='x', fichiers=[SimpleUploadedFile('virus.pdf', b'MZ' + b'\x00' * 60)])
         self.assertEqual(r.status_code, 400)

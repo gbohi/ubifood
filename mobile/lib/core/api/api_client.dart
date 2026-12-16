@@ -173,6 +173,9 @@ class ApiClient {
 
   Future<String?> getRefreshToken() => _storage.read(key: _kRefreshToken);
 
+  /// Jeton d'accès (lecteur vidéo : en-tête Authorization des requêtes du lecteur)
+  Future<String?> getAccessToken() => _storage.read(key: _kAccessToken);
+
   /// Supprime uniquement les jetons de session
   /// (avant : deleteAll() effaçait tout le stockage sécurisé de l'app).
   Future<void> clearTokens() async {

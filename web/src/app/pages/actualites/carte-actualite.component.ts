@@ -51,6 +51,9 @@ export class CarteActualiteComponent implements OnDestroy {
   texteComplet = false;
   imageOuverte: number | null = null;
   videoLancee = false;
+  /** Liens des fichiers : signés, valables 2 heures (renouvelés avant expiration ou si refusés) */
+  private liensObtenus = Date.now();
+  private renouvellement = false;
   aimeurs: AuteurActu[] | null = null;
   private depuis = '';
   private minuterie: any = null;
@@ -223,4 +226,39 @@ export class CarteActualiteComponent implements OnDestroy {
   }
 
   telecharger(url: string): string { return url + '&telecharger=1'; }
+
+  // ── Liens des fichiers (2 heures) ───────────────────────────
+  private get liensAnciens(): boolean { return Date.now() - this.liensObtenus > 100 * 60_000; }
+
+  /** Image ou vidéo refusée (lien expiré, page ouverte depuis longtemps) : liens renouvelés une fois. */
+  renouvelerLiens(apres?: () => void): void {
+    if (this.renouvellement) return;
+    this.renouvellement = true;
+    this.api.detail(this.a.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: d => {
+        this.a.images = d.images; this.a.video = d.video; this.a.documents = d.documents;
+        this.liensObtenus = Date.now();
+        this.renouvellement = false;
+        apres?.();
+      },
+      error: () => { this.renouvellement = false; },
+    });
+  }
+
+  erreurFichier(): void {
+    if (this.liensAnciens) this.renouvelerLiens();
+  }
+
+  /** Document : lien renouvelé juste avant l'ouverture s'il approche de l'expiration. */
+  ouvrirDocument(ev: Event, id: number, telecharger: boolean): void {
+    if (!this.liensAnciens) return;
+    ev.preventDefault();
+    const fenetre = telecharger ? null : window.open('', '_blank');
+    this.renouvelerLiens(() => {
+      const d = this.a.documents.find(x => x.id === id);
+      if (!d) { fenetre?.close(); return; }
+      const url = telecharger ? this.telecharger(d.url) : d.url;
+      if (fenetre) fenetre.location.href = url; else window.location.href = url;
+    });
+  }
 }

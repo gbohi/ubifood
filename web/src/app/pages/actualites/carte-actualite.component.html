@@ -41,7 +41,7 @@
     <div class="ac-images" [attr.data-nb]="a.images.length > 4 ? 4 : a.images.length">
       @for (im of a.images.slice(0, 4); track im.id; let i = $index) {
         <button type="button" class="ac-image" (click)="imageOuverte = i">
-          <img [src]="im.url" [alt]="im.nom" loading="lazy">
+          <img [src]="im.url" [alt]="im.nom" loading="lazy" (error)="erreurFichier()">
           @if (i === 3 && a.images.length > 4) { <span class="ac-plus">+{{ a.images.length - 4 }}</span> }
         </button>
       }
@@ -49,7 +49,7 @@
   }
 
   @if (a.video) {
-    <video class="ac-video" controls preload="metadata" [src]="a.video.url"></video>
+    <video class="ac-video" controls preload="metadata" [src]="a.video.url" (error)="erreurFichier()"></video>
   } @else if (a.video_embed?.embed) {
     @if (videoLancee) {
       <div class="ac-embed"><iframe [src]="embed" title="Vidéo" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
@@ -66,8 +66,8 @@
   @for (d of a.documents; track d.id) {
     <div class="ac-doc">
       <i [class]="iconeDocument(d.nom)"></i>
-      <a class="ac-doc-nom" [href]="d.url" target="_blank" rel="noopener"><b>{{ d.nom }}</b><small>{{ taille(d.taille) }}</small></a>
-      <a class="ac-btn" [href]="telecharger(d.url)"><i class="ri-download-2-line"></i>Télécharger</a>
+      <a class="ac-doc-nom" [href]="d.url" target="_blank" rel="noopener" (click)="ouvrirDocument($event, d.id, false)"><b>{{ d.nom }}</b><small>{{ taille(d.taille) }}</small></a>
+      <a class="ac-btn" [href]="telecharger(d.url)" (click)="ouvrirDocument($event, d.id, true)"><i class="ri-download-2-line"></i>Télécharger</a>
     </div>
   }
 
@@ -157,7 +157,7 @@
   <div class="ac-visionneuse" (click)="imageOuverte = null">
     <button type="button" class="ac-v-fermer" aria-label="Fermer"><i class="ri-close-line"></i></button>
     @if (imageOuverte > 0) { <button type="button" class="ac-v-prec" (click)="$event.stopPropagation(); imageOuverte = imageOuverte - 1"><i class="ri-arrow-left-s-line"></i></button> }
-    <img [src]="a.images[imageOuverte].url" [alt]="a.images[imageOuverte].nom" (click)="$event.stopPropagation()">
+    <img [src]="a.images[imageOuverte].url" [alt]="a.images[imageOuverte].nom" (click)="$event.stopPropagation()" (error)="erreurFichier()">
     @if (imageOuverte < a.images.length - 1) { <button type="button" class="ac-v-suiv" (click)="$event.stopPropagation(); imageOuverte = imageOuverte + 1"><i class="ri-arrow-right-s-line"></i></button> }
   </div>
 }
