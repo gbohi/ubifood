@@ -117,16 +117,24 @@
                 <button type="button" class="btn-close" aria-label="Fermer" (click)="paiementModal.hide()"></button>
             </div>
             <div class="modal-body">
+                @if (modeActif('compte') && modeActif('retenue')) {
                 <p class="text-muted small">Mode proposé par défaut quand vous commandez (vous pouvez toujours choisir l'autre à chaque commande).</p>
+                } @else {
+                <p class="text-muted small">Un seul mode de paiement est proposé par l'administration : il s'applique à toutes vos commandes.</p>
+                }
                 <div class="d-grid gap-2" role="radiogroup" aria-label="Mode de paiement préféré">
-                    <label class="border rounded-3 p-3 d-flex gap-2 align-items-start mb-0" [class.border-success]="modePrefere === 'compte'" [class.opacity-50]="!modeActif('compte')">
-                        <input type="radio" class="form-check-input mt-1" name="mode_prefere" value="compte" [checked]="modePrefere === 'compte'" [disabled]="!modeActif('compte')" (change)="modePrefere = 'compte'">
-                        <span><b>Compte repas</b><small class="d-block text-muted">{{ modeActif('compte') ? 'Débité à la commande si votre solde suffit, sinon retenue sur salaire.' : 'Désactivé par l\'administration.' }}</small></span>
+                    @if (modeActif('compte')) {
+                    <label class="border rounded-3 p-3 d-flex gap-2 align-items-start mb-0" [class.border-success]="modePrefere === 'compte'">
+                        <input type="radio" class="form-check-input mt-1" name="mode_prefere" value="compte" [checked]="modePrefere === 'compte'" (change)="modePrefere = 'compte'">
+                        <span><b>Compte repas</b><small class="d-block text-muted">Débité à la commande si votre solde suffit, sinon retenue sur salaire.</small></span>
                     </label>
-                    <label class="border rounded-3 p-3 d-flex gap-2 align-items-start mb-0" [class.border-success]="modePrefere === 'retenue'" [class.opacity-50]="!modeActif('retenue')">
-                        <input type="radio" class="form-check-input mt-1" name="mode_prefere" value="retenue" [checked]="modePrefere === 'retenue'" [disabled]="!modeActif('retenue')" (change)="modePrefere = 'retenue'">
-                        <span><b>Retenue sur salaire</b><small class="d-block text-muted">{{ modeActif('retenue') ? 'Retenu à la clôture du mois.' : 'Désactivée par l\'administration.' }}</small></span>
+                    }
+                    @if (modeActif('retenue')) {
+                    <label class="border rounded-3 p-3 d-flex gap-2 align-items-start mb-0" [class.border-success]="modePrefere === 'retenue'">
+                        <input type="radio" class="form-check-input mt-1" name="mode_prefere" value="retenue" [checked]="modePrefere === 'retenue'" (change)="modePrefere = 'retenue'">
+                        <span><b>Retenue sur salaire</b><small class="d-block text-muted">Retenu à la clôture du mois.</small></span>
                     </label>
+                    }
                 </div>
                 @if (erreurPaiement) { <div class="alert alert-danger small mt-3 mb-0">{{ erreurPaiement }}</div> }
             </div>

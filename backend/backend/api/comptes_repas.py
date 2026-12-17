@@ -78,6 +78,10 @@ MESSAGE_SANS_TARIF = ("Paiement par le compte repas impossible : aucun tarif n'e
                       "catégorie à cette date (catégorie salarié ou tarif manquant). Choisissez la retenue "
                       "sur salaire ou contactez votre gestionnaire.")
 
+# Retenue désactivée : le compte repas est le seul mode, rien d'autre à proposer
+MESSAGE_SANS_TARIF_SEUL = ("Commande impossible : aucun tarif n'est défini pour votre catégorie à cette date "
+                           "(catégorie salarié ou tarif manquant). Contactez votre gestionnaire.")
+
 MESSAGE_MODE_DESACTIVE = {
     'compte':  "Le paiement par le compte repas est désactivé par l'administration.",
     'retenue': "La retenue sur salaire est désactivée par l'administration.",
@@ -214,7 +218,7 @@ def info_paiement(user, date_menu, type_plat_id=None, offert=False):
     if 'compte' not in actifs:
         possible, raison = False, MESSAGE_MODE_DESACTIVE['compte']
     elif prix is None:
-        possible, raison = False, MESSAGE_SANS_TARIF
+        possible, raison = False, (MESSAGE_SANS_TARIF if 'retenue' in actifs else MESSAGE_SANS_TARIF_SEUL)
     elif disponible < prix:
         possible, raison = False, message_solde_insuffisant(disponible, prix)
     else:

@@ -358,8 +358,7 @@ void main() {
         expect(choix, ModePaiementCommande.retenue);
       });
 
-      testWidgets(
-          'retenue désactivée par l\'administration : seul le compte repas',
+      testWidgets('retenue désactivée par l\'administration : non proposée',
           (tester) async {
         tester.view.physicalSize = const Size(320, 760);
         tester.view.devicePixelRatio = 1;
@@ -386,18 +385,17 @@ void main() {
         await tester.tap(find.text('ouvrir'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('désactivée par l\'administration'),
-            findsOneWidget);
-        // Toucher « Retenue » ne la sélectionne pas
-        await tester.tap(find.byKey(const Key('option-retenue')));
-        await tester.pumpAndSettle();
+        // Retenue désactivée : non proposée
+        expect(find.byKey(const Key('option-retenue')), findsNothing);
+        expect(find.text('Retenue sur salaire'), findsNothing);
         expect(find.text('Réserver et payer par le compte'), findsOneWidget);
         await tester.tap(find.byKey(const Key('confirmer-paiement')));
         await tester.pumpAndSettle();
         expect(choix, ModePaiementCommande.compte);
       });
 
-      testWidgets('compte désactivé : ni lien de recharge ni préférence compte',
+      testWidgets(
+          'compte désactivé : non proposé, ni à la commande ni en préférence',
           (tester) async {
         tester.view.physicalSize = const Size(320, 760);
         tester.view.devicePixelRatio = 1;
@@ -424,8 +422,8 @@ void main() {
             sombre: sombre);
         await tester.tap(find.text('ouvrir'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('désactivé par l\'administration'),
-            findsOneWidget);
+        // Compte désactivé : non proposé
+        expect(find.byKey(const Key('option-compte')), findsNothing);
         expect(find.text('Mes paiements'), findsNothing);
         await tester.tap(find.byKey(const Key('confirmer-paiement')));
         await tester.pumpAndSettle();
@@ -443,9 +441,8 @@ void main() {
             sombre: sombre);
         await tester.tap(find.text('ouvrir'));
         await tester.pumpAndSettle();
-        expect(find.text('Désactivé par l\'administration.'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('option-compte')));
-        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('option-compte')), findsNothing);
+        expect(find.textContaining('Un seul mode de paiement'), findsOneWidget);
         await tester.tap(find.byKey(const Key('enregistrer-preference')));
         await tester.pumpAndSettle();
         expect(choix, ModePaiementCommande.retenue);

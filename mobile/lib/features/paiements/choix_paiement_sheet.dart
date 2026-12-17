@@ -98,7 +98,11 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
   bool _comptePossible(InfoPaiement i) =>
       widget.modeActuel == ModePaiementCommande.compte || i.comptePossible;
 
-  /// Retenue désactivée par l'administration : la commande déjà en retenue la garde
+  /// Compte repas désactivé par l'administration : masqué (sauf mode actuel)
+  bool _compteVisible(InfoPaiement i) =>
+      widget.modeActuel == ModePaiementCommande.compte || i.compteActif;
+
+  /// Retenue désactivée par l'administration : masquée, sauf pour la commande déjà en retenue
   bool _retenuePossible(InfoPaiement i) =>
       widget.modeActuel == ModePaiementCommande.retenue || i.retenuePossible;
 
@@ -208,52 +212,54 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
                   ),
                 ),
               ] else ...[
-                _OptionPaiement(
-                  mode: ModePaiementCommande.compte,
-                  titre: 'Compte repas',
-                  suffixe: '(solde ${formatFcfa(info.solde)})',
-                  detail: _comptePossible(info)
-                      ? (widget.modeActuel == ModePaiementCommande.compte
-                          ? 'Repas déjà débité de votre compte.'
-                          : 'Le repas est débité de votre compte maintenant.')
-                      : (info.raisonCompteImpossible ??
-                          'Solde insuffisant — rechargez à la caisse'),
-                  actif: _comptePossible(info),
-                  choisi: _mode == ModePaiementCommande.compte,
-                  onTap: () =>
-                      setState(() => _mode = ModePaiementCommande.compte),
-                  lien: !_comptePossible(info) &&
-                          !info.sansTarif &&
-                          info.compteActif
-                      ? TextButton.icon(
-                          style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact),
-                          onPressed: () {
-                            final nav = Navigator.of(context);
-                            nav.pop();
-                            MesPaiementsScreen.ouvrir(nav.context);
-                          },
-                          icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                          label: const Text('Mes paiements'),
-                        )
-                      : null,
-                ),
-                const SizedBox(height: 10),
-                _OptionPaiement(
-                  mode: ModePaiementCommande.retenue,
-                  titre: 'Retenue sur salaire',
-                  detail: !_retenuePossible(info)
-                      ? (info.raisonRetenueImpossible ??
-                          'Retenue sur salaire désactivée.')
-                      : widget.modeActuel == ModePaiementCommande.compte
-                          ? 'Le montant débité est recrédité sur votre compte.'
-                          : 'Retenu sur votre salaire à la clôture du mois.',
-                  actif: _retenuePossible(info),
-                  choisi: _mode == ModePaiementCommande.retenue,
-                  onTap: () =>
-                      setState(() => _mode = ModePaiementCommande.retenue),
-                ),
+                // Un mode désactivé par l'administration n'est pas proposé
+                // (sauf s'il est le mode actuel de la commande)
+                if (_compteVisible(info)) ...[
+                  _OptionPaiement(
+                    mode: ModePaiementCommande.compte,
+                    titre: 'Compte repas',
+                    suffixe: '(solde ${formatFcfa(info.solde)})',
+                    detail: _comptePossible(info)
+                        ? (widget.modeActuel == ModePaiementCommande.compte
+                            ? 'Repas déjà débité de votre compte.'
+                            : 'Le repas est débité de votre compte maintenant.')
+                        : (info.raisonCompteImpossible ??
+                            'Solde insuffisant — rechargez à la caisse'),
+                    actif: _comptePossible(info),
+                    choisi: _mode == ModePaiementCommande.compte,
+                    onTap: () =>
+                        setState(() => _mode = ModePaiementCommande.compte),
+                    lien: !_comptePossible(info) && !info.sansTarif
+                        ? TextButton.icon(
+                            style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact),
+                            onPressed: () {
+                              final nav = Navigator.of(context);
+                              nav.pop();
+                              MesPaiementsScreen.ouvrir(nav.context);
+                            },
+                            icon:
+                                const Icon(Icons.open_in_new_rounded, size: 15),
+                            label: const Text('Mes paiements'),
+                          )
+                        : null,
+                  ),
+                ],
+                if (_compteVisible(info) && _retenuePossible(info))
+                  const SizedBox(height: 10),
+                if (_retenuePossible(info))
+                  _OptionPaiement(
+                    mode: ModePaiementCommande.retenue,
+                    titre: 'Retenue sur salaire',
+                    detail: widget.modeActuel == ModePaiementCommande.compte
+                        ? 'Le montant débité est recrédité sur votre compte.'
+                        : 'Retenu sur votre salaire à la clôture du mois.',
+                    actif: true,
+                    choisi: _mode == ModePaiementCommande.retenue,
+                    onTap: () =>
+                        setState(() => _mode = ModePaiementCommande.retenue),
+                  ),
                 const SizedBox(height: 12),
                 Text(
                   [
@@ -545,32 +551,39 @@ class _PreferencePaiementSheetState extends State<PreferencePaiementSheet> {
                     ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text(
-                'Mode proposé par défaut quand vous commandez. Vous pouvez '
-                'toujours choisir l\'autre à chaque commande.',
+                _actif(ModePaiementCommande.compte) &&
+                        _actif(ModePaiementCommande.retenue)
+                    ? 'Mode proposé par défaut quand vous commandez. Vous pouvez '
+                        'toujours choisir l\'autre à chaque commande.'
+                    : 'Un seul mode de paiement est proposé par '
+                        'l\'administration : il s\'applique à toutes vos commandes.',
                 style: TextStyle(color: gris, fontSize: 12.5)),
             const SizedBox(height: 14),
-            _OptionPaiement(
-              mode: ModePaiementCommande.compte,
-              titre: 'Compte repas',
-              detail: _actif(ModePaiementCommande.compte)
-                  ? 'Débité à la commande si votre solde suffit, sinon '
-                      'retenue sur salaire.'
-                  : 'Désactivé par l\'administration.',
-              actif: _actif(ModePaiementCommande.compte),
-              choisi: _mode == ModePaiementCommande.compte,
-              onTap: () => setState(() => _mode = ModePaiementCommande.compte),
-            ),
-            const SizedBox(height: 10),
-            _OptionPaiement(
-              mode: ModePaiementCommande.retenue,
-              titre: 'Retenue sur salaire',
-              detail: _actif(ModePaiementCommande.retenue)
-                  ? 'Retenu à la clôture du mois.'
-                  : 'Désactivée par l\'administration.',
-              actif: _actif(ModePaiementCommande.retenue),
-              choisi: _mode == ModePaiementCommande.retenue,
-              onTap: () => setState(() => _mode = ModePaiementCommande.retenue),
-            ),
+            // Un mode désactivé par l'administration n'est pas proposé
+            if (_actif(ModePaiementCommande.compte))
+              _OptionPaiement(
+                mode: ModePaiementCommande.compte,
+                titre: 'Compte repas',
+                detail: 'Débité à la commande si votre solde suffit, sinon '
+                    'retenue sur salaire.',
+                actif: true,
+                choisi: _mode == ModePaiementCommande.compte,
+                onTap: () =>
+                    setState(() => _mode = ModePaiementCommande.compte),
+              ),
+            if (_actif(ModePaiementCommande.compte) &&
+                _actif(ModePaiementCommande.retenue))
+              const SizedBox(height: 10),
+            if (_actif(ModePaiementCommande.retenue))
+              _OptionPaiement(
+                mode: ModePaiementCommande.retenue,
+                titre: 'Retenue sur salaire',
+                detail: 'Retenu à la clôture du mois.',
+                actif: true,
+                choisi: _mode == ModePaiementCommande.retenue,
+                onTap: () =>
+                    setState(() => _mode = ModePaiementCommande.retenue),
+              ),
             const SizedBox(height: 16),
             SizedBox(
               height: 50,

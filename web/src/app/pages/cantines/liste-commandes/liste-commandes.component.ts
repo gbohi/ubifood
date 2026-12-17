@@ -548,9 +548,10 @@ export class ListeCommandesComponent implements OnInit, OnDestroy {
     return p.commande?.mode_paiement === 'compte' || p.info.compte_possible;
   }
 
-  /** Compte repas proposé par l'administration (Paramètres › Société) */
-  get compteActif(): boolean {
-    return !this.paiement?.info?.modes_actifs || this.paiement.info.modes_actifs.includes('compte');
+  /** Compte repas affiché : proposé par l'administration (Paramètres › Société), ou mode actuel de la commande */
+  get compteVisible(): boolean {
+    const p = this.paiement;
+    return p?.commande?.mode_paiement === 'compte' || !p?.info?.modes_actifs || p.info.modes_actifs.includes('compte');
   }
 
   /** Retenue sur salaire : désactivable par l'administration (la commande déjà en retenue la garde) */

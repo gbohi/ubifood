@@ -1109,6 +1109,11 @@ class ModesPaiementActifsTests(_CaisseBase):
         self.assertEqual((r.data['retenue_possible'], r.data['mode_par_defaut'], r.data['compte_possible']),
                          (False, 'compte', False))
         self.assertIn('désactivée', r.data['raison_retenue_impossible'])
+        # Sans tarif : pas de « choisissez la retenue » (elle n'est pas proposée)
+        r = self.client_pour(self.creer_user('emp3', 'employe')).get(f'{API}/compte-repas/paiement/',
+                                                                      {'menu': menu.id})
+        self.assertIn('Contactez votre gestionnaire', r.data['raison_compte_impossible'])
+        self.assertNotIn('retenue', r.data['raison_compte_impossible'])
         # Sans solde : la commande est refusée (pas de retenue possible), demandée ou non
         self.commander_api(self.employe, menu, attendu=400)
         r = self.commander_api(self.employe, menu, 'retenue', attendu=400)
