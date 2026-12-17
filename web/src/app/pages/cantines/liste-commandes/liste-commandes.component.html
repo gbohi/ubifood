@@ -511,19 +511,23 @@
                     <small>{{ p.commande?.mode_paiement === 'compte' ? 'Repas déjà débité de votre compte.' : 'Le repas est débité de votre compte maintenant.' }}</small>
                   } @else {
                     <small class="ce-c-orange">{{ raisonCompteImpossible }}</small>
-                    @if (!p.info?.sans_tarif) {
+                    @if (!p.info?.sans_tarif && compteActif) {
                       <a routerLink="/cantines/mon-compte-repas" class="ce-paie-lien" (click)="fermerPaiement()">Rechargez à la caisse · voir mon compte repas</a>
                     }
                   }
                 </span>
               </label>
-              <label class="ce-paie-opt" [class.ce-on]="p.mode === 'retenue'">
+              <label class="ce-paie-opt" [class.ce-on]="p.mode === 'retenue'" [class.ce-off]="!retenuePossible">
                 <input type="radio" name="mode_paiement" value="retenue" [checked]="p.mode === 'retenue'"
-                       (change)="choisirMode('retenue')" id="mode-retenue">
+                       [disabled]="!retenuePossible" (change)="choisirMode('retenue')" id="mode-retenue">
                 <span class="ce-paie-ic"><i class="ri-file-list-3-line"></i></span>
                 <span class="ce-paie-txt">
                   <b>Retenue sur salaire</b>
-                  <small>{{ p.commande?.mode_paiement === 'compte' ? 'Le montant débité est recrédité sur votre compte repas.' : 'Retenu sur votre salaire à la clôture du mois.' }}</small>
+                  @if (retenuePossible) {
+                    <small>{{ p.commande?.mode_paiement === 'compte' ? 'Le montant débité est recrédité sur votre compte repas.' : 'Retenu sur votre salaire à la clôture du mois.' }}</small>
+                  } @else {
+                    <small class="ce-c-orange">{{ p.info?.raison_retenue_impossible }}</small>
+                  }
                 </span>
               </label>
             </div>

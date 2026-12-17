@@ -55,6 +55,13 @@ class AuthUser {
   /// repas, si le solde suffit) ou « retenue » (retenue sur salaire)
   final String modePaiementPrefere;
 
+  /// Modes de paiement proposés par l'administration (Paramètres › Société) ;
+  /// null : inconnus (ancien serveur), les deux sont affichés
+  final List<String>? modesPaiementActifs;
+
+  bool modePaiementActif(String code) =>
+      modesPaiementActifs == null || modesPaiementActifs!.contains(code);
+
   const AuthUser({
     required this.id,
     required this.username,
@@ -74,6 +81,7 @@ class AuthUser {
     this.prestataireId,
     this.prestataireLibelle,
     this.modePaiementPrefere = 'compte',
+    this.modesPaiementActifs,
   });
 
   String get fullName => '$nom $prenom'.trim();
@@ -144,6 +152,10 @@ class AuthUser {
         prestataireLibelle: json['prestataire_libelle'] as String?,
         modePaiementPrefere:
             json['mode_paiement_prefere'] == 'retenue' ? 'retenue' : 'compte',
+        modesPaiementActifs: json['modes_paiement_actifs'] is List
+            ? List<String>.from(
+                (json['modes_paiement_actifs'] as List).map((e) => '$e'))
+            : null,
       );
 }
 

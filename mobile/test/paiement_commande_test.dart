@@ -358,6 +358,105 @@ void main() {
         expect(choix, ModePaiementCommande.retenue);
       });
 
+      testWidgets(
+          'retenue désactivée par l\'administration : seul le compte repas',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 760);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        Object? choix = 'aucun';
+        await _app(
+            tester,
+            _Ouvreur(
+                ouvrir: (ctx) => ChoixPaiementSheet.show(ctx,
+                    menuId: 12,
+                    platNom: 'Garba',
+                    chargerInfo: () async => InfoPaiement.fromJson(const {
+                          'solde': 1500,
+                          'prix': 1000,
+                          'compte_possible': true,
+                          'retenue_possible': false,
+                          'raison_retenue_impossible': 'La retenue sur salaire '
+                              'est désactivée par l\'administration.',
+                          'modes_actifs': ['compte'],
+                          'mode_par_defaut': 'compte',
+                        })),
+                resultat: (r) => choix = r),
+            sombre: sombre);
+        await tester.tap(find.text('ouvrir'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('désactivée par l\'administration'),
+            findsOneWidget);
+        // Toucher « Retenue » ne la sélectionne pas
+        await tester.tap(find.byKey(const Key('option-retenue')));
+        await tester.pumpAndSettle();
+        expect(find.text('Réserver et payer par le compte'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('confirmer-paiement')));
+        await tester.pumpAndSettle();
+        expect(choix, ModePaiementCommande.compte);
+      });
+
+      testWidgets('compte désactivé : ni lien de recharge ni préférence compte',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 760);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        Object? choix = 'aucun';
+        await _app(
+            tester,
+            _Ouvreur(
+                ouvrir: (ctx) => ChoixPaiementSheet.show(ctx,
+                    menuId: 12,
+                    platNom: 'Garba',
+                    chargerInfo: () async => InfoPaiement.fromJson(const {
+                          'solde': 1500,
+                          'prix': 1000,
+                          'compte_possible': false,
+                          'raison_compte_impossible':
+                              'Le paiement par le compte '
+                                  'repas est désactivé par l\'administration.',
+                          'retenue_possible': true,
+                          'modes_actifs': ['retenue'],
+                          'mode_par_defaut': 'retenue',
+                        })),
+                resultat: (r) => choix = r),
+            sombre: sombre);
+        await tester.tap(find.text('ouvrir'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('désactivé par l\'administration'),
+            findsOneWidget);
+        expect(find.text('Mes paiements'), findsNothing);
+        await tester.tap(find.byKey(const Key('confirmer-paiement')));
+        await tester.pumpAndSettle();
+        expect(choix, ModePaiementCommande.retenue);
+
+        // Préférence : « compte » désactivé, la retenue est cochée
+        choix = 'aucun';
+        await _app(
+            tester,
+            _Ouvreur(
+                ouvrir: (ctx) => PreferencePaiementSheet.show(
+                    ctx, ModePaiementCommande.compte,
+                    modesActifs: const ['retenue']),
+                resultat: (r) => choix = r),
+            sombre: sombre);
+        await tester.tap(find.text('ouvrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('Désactivé par l\'administration.'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('option-compte')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('enregistrer-preference')));
+        await tester.pumpAndSettle();
+        expect(choix, ModePaiementCommande.retenue);
+        expect(
+            AuthUser.fromJson(const {
+              'id': 1,
+              'modes_paiement_actifs': ['retenue']
+            }).modePaiementActif('compte'),
+            isFalse);
+      });
+
       testWidgets('Mes commandes : mode et « Changer le mode de paiement »',
           (tester) async {
         tester.view.physicalSize = const Size(320, 1400);

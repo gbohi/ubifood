@@ -1048,3 +1048,77 @@ class ConcurrenceDebitTests(TransactionTestCase):
         self.assertEqual(ReglementRepas.objects.count(), 1)
         self.assertEqual(sorted(Commande.objects.values_list('mode_paiement', flat=True)), ['compte', 'retenue'])
         self.assertEqual(cr.total_mouvements(compte), D('-1000'))   # solde initial posé hors grand livre
+
+
+class ModesPaiementActifsTests(_CaisseBase):
+    """Paramètres › Société : désactiver le compte repas ou la retenue sur salaire (au moins un actif)."""
+
+    def regler(self, **valeurs):
+        from .models import ParametresSociete
+        ParametresSociete.objects.update_or_create(pk=1, defaults=valeurs)
+
+    def test_reglage_par_l_administrateur_au_moins_un_actif(self):
+        url = f'{API}/parametres-societe/'
+        admin = self.client_pour(self.admin)
+        r = admin.get(url)
+        self.assertEqual((r.data['paiement_compte_actif'], r.data['paiement_retenue_actif']), (True, True))
+        r = admin.patch(url, {'paiement_compte_actif': False}, format='json')
+        self.assertEqual((r.status_code, r.data['paiement_compte_actif']), (200, False), r.data)
+        r = admin.patch(url, {'paiement_retenue_actif': False}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('au moins un mode', str(r.data))
+        r = admin.patch(url, {'paiement_compte_actif': True, 'paiement_retenue_actif': False}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotEqual(self.client_pour(self.employe).patch(
+            url, {'paiement_retenue_actif': True}, format='json').status_code, 200)
+
+    def test_compte_desactive(self):
+        self.recharger(self.employe, 5000)
+        avant = self.commander_api(self.employe, self.menu_futur(5), 'compte')      # passée avant
+        self.regler(paiement_compte_actif=False)
+        menu = self.menu_futur(6)
+        r = self.client_pour(self.employe).get(f'{API}/compte-repas/paiement/', {'menu': menu.id})
+        self.assertEqual((r.data['compte_possible'], r.data['retenue_possible'], r.data['mode_par_defaut'],
+                          r.data['modes_actifs']), (False, True, 'retenue', ['retenue']))
+        self.assertIn('désactivé', r.data['raison_compte_impossible'])
+        self.assertEqual([m['code'] for m in r.data['modes']], ['retenue'])
+        # Demandé explicitement : refusé ; préférence « compte » : retenue
+        r = self.commander_api(self.employe, menu, 'compte', attendu=400)
+        self.assertIn('désactivé', str(r['mode_paiement']))
+        self.assertEqual(self.commander_api(self.employe, menu)['mode_paiement'], 'retenue')
+        # La commande déjà payée par le compte reste payée ; elle peut passer en retenue, pas l'inverse
+        self.assertEqual(Commande.objects.get(pk=avant['id']).mode_paiement, 'compte')
+        self.changer_mode(self.employe, avant['id'], 'retenue')
+        self.changer_mode(self.employe, avant['id'], 'compte', attendu=400)
+        mes = {c['id']: c for c in self.client_pour(self.employe).get(f'{API}/commandes/mes-commandes/').data}
+        self.assertFalse(mes[avant['id']]['mode_paiement_modifiable'])
+        # Préférence : « compte » refusée, liste des modes actifs exposée
+        client = self.client_pour(self.employe)
+        r = client.patch(f'{API}/users/me/', {'mode_paiement_prefere': 'compte'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(client.get(f'{API}/users/me/').data['modes_paiement_actifs'], ['retenue'])
+        self.verifier_grand_livre()
+
+    def test_retenue_desactivee(self):
+        self.regler(paiement_retenue_actif=False)
+        client = self.client_pour(self.employe)
+        self.assertEqual(client.patch(f'{API}/users/me/', {'mode_paiement_prefere': 'retenue'},
+                                      format='json').status_code, 400)
+        menu = self.menu_futur(5)
+        r = client.get(f'{API}/compte-repas/paiement/', {'menu': menu.id})
+        self.assertEqual((r.data['retenue_possible'], r.data['mode_par_defaut'], r.data['compte_possible']),
+                         (False, 'compte', False))
+        self.assertIn('désactivée', r.data['raison_retenue_impossible'])
+        # Sans solde : la commande est refusée (pas de retenue possible), demandée ou non
+        self.commander_api(self.employe, menu, attendu=400)
+        r = self.commander_api(self.employe, menu, 'retenue', attendu=400)
+        self.assertIn('désactivée', str(r['mode_paiement']))
+        self.assertFalse(Commande.objects.exists())
+        # Avec un solde suffisant : débitée du compte, même avec une préférence « retenue »
+        User.objects.filter(pk=self.employe.pk).update(mode_paiement_prefere='retenue')
+        self.recharger(self.employe, 1000)
+        data = self.commander_api(self.employe, menu)
+        self.assertEqual((data['mode_paiement'], data['mode_paiement_modifiable']), ('compte', False))
+        self.changer_mode(self.employe, data['id'], 'retenue', attendu=400)
+        self.assertEqual(self.solde(self.employe), D('0'))
+        self.verifier_grand_livre()

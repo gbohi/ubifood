@@ -548,6 +548,17 @@ export class ListeCommandesComponent implements OnInit, OnDestroy {
     return p.commande?.mode_paiement === 'compte' || p.info.compte_possible;
   }
 
+  /** Compte repas proposé par l'administration (Paramètres › Société) */
+  get compteActif(): boolean {
+    return !this.paiement?.info?.modes_actifs || this.paiement.info.modes_actifs.includes('compte');
+  }
+
+  /** Retenue sur salaire : désactivable par l'administration (la commande déjà en retenue la garde) */
+  get retenuePossible(): boolean {
+    const p = this.paiement;
+    return p?.commande?.mode_paiement === 'retenue' || p?.info?.retenue_possible !== false;
+  }
+
   get raisonCompteImpossible(): string {
     return this.paiement?.info?.raison_compte_impossible ?? '';
   }
@@ -557,11 +568,13 @@ export class ListeCommandesComponent implements OnInit, OnDestroy {
     if (!p || p.chargement || this.isSubmitting) return false;
     if (p.info?.offert) return !p.commande;
     if (p.mode === 'compte' && !this.comptePossible) return false;
+    if (p.mode === 'retenue' && !this.retenuePossible) return false;
     return !p.commande || p.commande.mode_paiement !== p.mode;
   }
 
   choisirMode(mode: ModePaiement): void {
-    if (!this.paiement || (mode === 'compte' && !this.comptePossible)) return;
+    if (!this.paiement || (mode === 'compte' && !this.comptePossible)
+      || (mode === 'retenue' && !this.retenuePossible)) return;
     this.paiement.mode = mode;
   }
 

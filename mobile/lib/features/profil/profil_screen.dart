@@ -283,8 +283,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           key: const Key('ligne-paiement-prefere'),
                           icone: Icons.account_balance_wallet_outlined,
                           titre: 'Paiement de mes repas',
-                          sousTitre:
-                              'Par défaut : ${user?.modePaiementPrefere == 'retenue' ? 'retenue sur salaire' : 'compte repas (si le solde suffit)'}',
+                          sousTitre: user != null &&
+                                  !user.modePaiementActif('compte')
+                              ? 'Retenue sur salaire (seul mode proposé)'
+                              : user != null &&
+                                      !user.modePaiementActif('retenue')
+                                  ? 'Compte repas (seul mode proposé)'
+                                  : 'Par défaut : ${user?.modePaiementPrefere == 'retenue' ? 'retenue sur salaire' : 'compte repas (si le solde suffit)'}',
                           onTap: () => _choisirPreferencePaiement(context),
                         ),
                       Consumer<AllergieProvider>(
@@ -553,7 +558,8 @@ Future<void> _choisirPreferencePaiement(BuildContext context) async {
   final actuel = auth.user?.modePaiementPrefere == 'retenue'
       ? ModePaiementCommande.retenue
       : ModePaiementCommande.compte;
-  final mode = await PreferencePaiementSheet.show(context, actuel);
+  final mode = await PreferencePaiementSheet.show(context, actuel,
+      modesActifs: auth.user?.modesPaiementActifs);
   if (mode == null || mode == actuel) return;
   final erreur = await auth.changerModePaiementPrefere(mode.code);
   messenger.showSnackBar(SnackBar(

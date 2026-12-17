@@ -1307,6 +1307,10 @@ class CommandeSerializer(serializers.ModelSerializer):
             return False
         if timezone.now() > date_limite_commande(d, parametres):
             return False
+        # Un seul mode actif (Paramètres › Société) : rien vers quoi changer
+        autre = {'compte': 'retenue', 'retenue': 'compte'}.get(obj.mode_paiement)
+        if autre and not getattr(parametres, f'paiement_{autre}_actif', True):
+            return False
         r = self._reglement(obj)
         return r is None or r.mode == 'compte'
 
@@ -1613,7 +1617,9 @@ class ParametresSocieteSerializer(serializers.ModelSerializer):
                   # Suivi des repas (suivi_repas.py)
                   'suivi_etapes', 'suivi_rappel_actif', 'suivi_rappel_minutes', 'suivi_incidents_actif',
                   'badge_validation_auto', 'badge_alerte_perdu', 'badge_obligatoire',
-                  'suivi_preferences_employe', 'updated_at']
+                  'suivi_preferences_employe',
+                  # Modes de paiement des repas (comptes_repas.py)
+                  'paiement_compte_actif', 'paiement_retenue_actif', 'updated_at']
         read_only_fields = ['updated_at']
         extra_kwargs = {'logo': {'write_only': True, 'required': False}}
 
@@ -1621,7 +1627,14 @@ class ParametresSocieteSerializer(serializers.ModelSerializer):
         return obj.logo.url if obj.logo else None
 
     def validate(self, attrs):
-        return verifier_horaires_service(self, super().validate(attrs))
+        attrs = verifier_horaires_service(self, super().validate(attrs))
+        inst = self.instance
+        compte = attrs.get('paiement_compte_actif', inst.paiement_compte_actif if inst else True)
+        retenue = attrs.get('paiement_retenue_actif', inst.paiement_retenue_actif if inst else True)
+        if not compte and not retenue:
+            raise serializers.ValidationError({'paiement_retenue_actif':
+                "Gardez au moins un mode de paiement actif (compte repas ou retenue sur salaire)."})
+        return attrs
 
     def validate_suivi_etapes(self, valeur):
         # Formulaire multipart : le JSON arrive en texte

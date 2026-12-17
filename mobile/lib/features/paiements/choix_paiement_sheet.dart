@@ -98,6 +98,10 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
   bool _comptePossible(InfoPaiement i) =>
       widget.modeActuel == ModePaiementCommande.compte || i.comptePossible;
 
+  /// Retenue désactivée par l'administration : la commande déjà en retenue la garde
+  bool _retenuePossible(InfoPaiement i) =>
+      widget.modeActuel == ModePaiementCommande.retenue || i.retenuePossible;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -218,7 +222,9 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
                   choisi: _mode == ModePaiementCommande.compte,
                   onTap: () =>
                       setState(() => _mode = ModePaiementCommande.compte),
-                  lien: !_comptePossible(info) && !info.sansTarif
+                  lien: !_comptePossible(info) &&
+                          !info.sansTarif &&
+                          info.compteActif
                       ? TextButton.icon(
                           style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -237,10 +243,13 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
                 _OptionPaiement(
                   mode: ModePaiementCommande.retenue,
                   titre: 'Retenue sur salaire',
-                  detail: widget.modeActuel == ModePaiementCommande.compte
-                      ? 'Le montant débité est recrédité sur votre compte.'
-                      : 'Retenu sur votre salaire à la clôture du mois.',
-                  actif: true,
+                  detail: !_retenuePossible(info)
+                      ? (info.raisonRetenueImpossible ??
+                          'Retenue sur salaire désactivée.')
+                      : widget.modeActuel == ModePaiementCommande.compte
+                          ? 'Le montant débité est recrédité sur votre compte.'
+                          : 'Retenu sur votre salaire à la clôture du mois.',
+                  actif: _retenuePossible(info),
                   choisi: _mode == ModePaiementCommande.retenue,
                   onTap: () =>
                       setState(() => _mode = ModePaiementCommande.retenue),
@@ -268,6 +277,8 @@ class _ChoixPaiementSheetState extends State<ChoixPaiementSheet> {
                     onPressed: _mode == null ||
                             (_mode == ModePaiementCommande.compte &&
                                 !_comptePossible(info)) ||
+                            (_mode == ModePaiementCommande.retenue &&
+                                !_retenuePossible(info)) ||
                             (changement && _mode == widget.modeActuel)
                         ? null
                         : () => Navigator.of(context).pop(_mode),
@@ -481,17 +492,23 @@ String? libelleModeCommande(Commande c) {
 /// Profil : mode de paiement proposé par défaut à la commande.
 class PreferencePaiementSheet extends StatefulWidget {
   final ModePaiementCommande actuel;
-  const PreferencePaiementSheet({super.key, required this.actuel});
+
+  /// Modes proposés par l'administration (null : les deux)
+  final List<String>? modesActifs;
+  const PreferencePaiementSheet(
+      {super.key, required this.actuel, this.modesActifs});
 
   static Future<ModePaiementCommande?> show(
-          BuildContext context, ModePaiementCommande actuel) =>
+          BuildContext context, ModePaiementCommande actuel,
+          {List<String>? modesActifs}) =>
       showModalBottomSheet<ModePaiementCommande>(
         context: context,
         useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
-        builder: (_) => PreferencePaiementSheet(actuel: actuel),
+        builder: (_) =>
+            PreferencePaiementSheet(actuel: actuel, modesActifs: modesActifs),
       );
 
   @override
@@ -500,7 +517,14 @@ class PreferencePaiementSheet extends StatefulWidget {
 }
 
 class _PreferencePaiementSheetState extends State<PreferencePaiementSheet> {
-  late ModePaiementCommande _mode = widget.actuel;
+  bool _actif(ModePaiementCommande m) =>
+      widget.modesActifs == null || widget.modesActifs!.contains(m.code);
+
+  late ModePaiementCommande _mode = _actif(widget.actuel)
+      ? widget.actuel
+      : (widget.actuel == ModePaiementCommande.compte
+          ? ModePaiementCommande.retenue
+          : ModePaiementCommande.compte);
 
   @override
   Widget build(BuildContext context) {
@@ -528,9 +552,11 @@ class _PreferencePaiementSheetState extends State<PreferencePaiementSheet> {
             _OptionPaiement(
               mode: ModePaiementCommande.compte,
               titre: 'Compte repas',
-              detail: 'Débité à la commande si votre solde suffit, sinon '
-                  'retenue sur salaire.',
-              actif: true,
+              detail: _actif(ModePaiementCommande.compte)
+                  ? 'Débité à la commande si votre solde suffit, sinon '
+                      'retenue sur salaire.'
+                  : 'Désactivé par l\'administration.',
+              actif: _actif(ModePaiementCommande.compte),
               choisi: _mode == ModePaiementCommande.compte,
               onTap: () => setState(() => _mode = ModePaiementCommande.compte),
             ),
@@ -538,8 +564,10 @@ class _PreferencePaiementSheetState extends State<PreferencePaiementSheet> {
             _OptionPaiement(
               mode: ModePaiementCommande.retenue,
               titre: 'Retenue sur salaire',
-              detail: 'Retenu à la clôture du mois.',
-              actif: true,
+              detail: _actif(ModePaiementCommande.retenue)
+                  ? 'Retenu à la clôture du mois.'
+                  : 'Désactivée par l\'administration.',
+              actif: _actif(ModePaiementCommande.retenue),
               choisi: _mode == ModePaiementCommande.retenue,
               onTap: () => setState(() => _mode = ModePaiementCommande.retenue),
             ),

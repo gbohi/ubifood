@@ -82,6 +82,12 @@ export class TopbarComponent {
   modePrefere: 'compte' | 'retenue' = 'compte';
   paiementEnCours = false;
   erreurPaiement: string | null = null;
+  /** Modes de paiement proposés (null : inconnus, tous affichés) */
+  modesActifs: string[] | null = null;
+
+  modeActif(mode: string): boolean {
+    return !this.modesActifs || this.modesActifs.includes(mode);
+  }
 
   get estComptePrestataire(): boolean {
     return estPrestataire(this.userData);
@@ -91,6 +97,14 @@ export class TopbarComponent {
     this.modePrefere = this.userData?.mode_paiement_prefere === 'retenue' ? 'retenue' : 'compte';
     this.erreurPaiement = null;
     this.paiementModal?.show();
+    // Modes proposés par l'administration (Paramètres › Société), relus à chaque ouverture
+    this.http.get<any>(`${environment.apiUrl}/api/api/users/me/`).subscribe({
+      next: profil => {
+        this.modesActifs = profil?.modes_paiement_actifs ?? null;
+        if (!this.modeActif(this.modePrefere)) this.modePrefere = this.modePrefere === 'compte' ? 'retenue' : 'compte';
+      },
+      error: () => { /* sans la liste : le serveur refusera un mode désactivé */ },
+    });
   }
 
   enregistrerPaiement(): void {

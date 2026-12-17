@@ -94,6 +94,9 @@ export class SocieteComponent implements OnInit {
       badge_validation_auto:     [true],
       badge_alerte_perdu:        [true],
       badge_obligatoire:         [false],
+      // Modes de paiement des repas proposés aux employés (au moins un actif)
+      paiement_compte_actif:     [true],
+      paiement_retenue_actif:    [true],
     });
     this.http.get<any>(this.url)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -174,8 +177,12 @@ export class SocieteComponent implements OnInit {
     this.reinitialiserChampFichier();
   }
 
+  get aucunModePaiement(): boolean {
+    return !!this.form && !this.form.get('paiement_compte_actif')?.value && !this.form.get('paiement_retenue_actif')?.value;
+  }
+
   enregistrer(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.aucunModePaiement) {
       this.form.markAllAsTouched();
       return;
     }

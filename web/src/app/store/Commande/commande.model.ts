@@ -22,6 +22,10 @@ export interface InfoPaiement {
   sans_tarif: boolean;
   compte_possible: boolean;
   raison_compte_impossible: string | null;
+  /** Retenue sur salaire désactivée par l'administration (Paramètres › Société) : false */
+  retenue_possible?: boolean;
+  raison_retenue_impossible?: string | null;
+  modes_actifs?: ('compte' | 'retenue')[];
   mode_paiement_prefere: ModePaiement;
   mode_par_defaut: ModePaiement;
   /** Équipe « repas offert » : rien à payer */

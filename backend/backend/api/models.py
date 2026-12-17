@@ -992,6 +992,10 @@ class ParametresSociete(models.Model):
     badge_obligatoire         = models.BooleanField("Badge obligatoire au comptoir", default=False)
     suivi_preferences_employe = models.BooleanField(
         "Les employés peuvent couper les notifications du suivi", default=True)
+    # Modes de paiement des repas proposés aux employés (comptes_repas.py) : au moins un
+    # reste actif. Désactiver un mode ne change pas les commandes déjà passées.
+    paiement_compte_actif     = models.BooleanField("Paiement par le compte repas", default=True)
+    paiement_retenue_actif    = models.BooleanField("Paiement par retenue sur salaire", default=True)
     updated_at         = models.DateTimeField(auto_now=True)
     user_updated       = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                            related_name='+')

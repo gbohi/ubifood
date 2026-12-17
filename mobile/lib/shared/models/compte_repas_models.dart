@@ -119,6 +119,16 @@ class InfoPaiement {
   final ModePaiementCommande modePrefere;
   final ModePaiementCommande modeParDefaut;
 
+  /// Retenue sur salaire désactivée par l'administration : false
+  final bool retenuePossible;
+  final String? raisonRetenueImpossible;
+
+  /// Modes proposés par l'administration (null : ancien serveur, les deux)
+  final List<String>? modesActifs;
+
+  bool get compteActif =>
+      modesActifs == null || modesActifs!.contains('compte');
+
   /// Équipe « repas offert » : rien à payer
   final bool offert;
 
@@ -130,6 +140,9 @@ class InfoPaiement {
     this.raisonCompteImpossible,
     this.modePrefere = ModePaiementCommande.compte,
     this.modeParDefaut = ModePaiementCommande.retenue,
+    this.retenuePossible = true,
+    this.raisonRetenueImpossible,
+    this.modesActifs,
     this.offert = false,
   });
 
@@ -148,6 +161,13 @@ class InfoPaiement {
       modeParDefaut:
           ModePaiementCommande.depuis(_texte(j['mode_par_defaut'])) ??
               ModePaiementCommande.retenue,
+      retenuePossible: j['retenue_possible'] != false,
+      raisonRetenueImpossible: j['raison_retenue_impossible'] is String
+          ? j['raison_retenue_impossible'] as String
+          : null,
+      modesActifs: j['modes_actifs'] is List
+          ? List<String>.from((j['modes_actifs'] as List).map((e) => '$e'))
+          : null,
       offert: j['offert'] == true,
     );
   }

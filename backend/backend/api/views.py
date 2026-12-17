@@ -444,10 +444,15 @@ class UserViewSet(BaseViewSet):
             if mode not in dict(User.MODE_PAIEMENT_PREFERE_CHOICES):
                 raise ValidationError({'mode_paiement_prefere': "Mode de paiement préféré : « compte » "
                                                                 "(compte repas) ou « retenue » (retenue sur salaire)."})
+            from .comptes_repas import MESSAGE_MODE_DESACTIVE, modes_actifs
+            if mode not in modes_actifs():
+                raise ValidationError({'mode_paiement_prefere': MESSAGE_MODE_DESACTIVE[mode]})
             User.objects.filter(pk=request.user.pk).update(mode_paiement_prefere=mode)
         user = self._prefetch(User.objects.filter(pk=request.user.pk)).get()
         serializer = self.get_serializer(user)
-        return Response(serializer.data)
+        from .comptes_repas import modes_actifs
+        # Modes de paiement que l'employé peut choisir (Paramètres › Société)
+        return Response({**serializer.data, 'modes_paiement_actifs': modes_actifs()})
 
     @action(detail=False, methods=['post', 'delete'], url_path='me/photo',
             permission_classes=[IsConnecte], parser_classes=[MultiPartParser, FormParser])

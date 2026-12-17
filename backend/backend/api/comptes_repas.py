@@ -10,7 +10,9 @@ Règles :
     dépenser deux fois le même argent ;
   - l'employé CHOISIT le mode de paiement de chaque repas EN COMMANDANT
     (Commande.mode_paiement ; défaut : sa préférence User.mode_paiement_prefere,
-    « compte » seulement si le solde couvre le repas) :
+    « compte » seulement si le solde couvre le repas) ; l'administrateur peut
+    désactiver l'un des deux modes (Paramètres › Société, au moins un actif) :
+    il n'est alors plus proposé, les commandes déjà passées gardent le leur ;
       · compte  : débité du compte À LA COMMANDE (ReglementRepas « compte »),
                   repas entier, au tarif de la catégorie salarié à la date du
                   menu (comme la facturation). Refusé (400 « Solde insuffisant »)
@@ -75,6 +77,19 @@ MODES_COMMANDE = {k: v for k, v in Commande.MODE_PAIEMENT_CHOICES if k != 'offer
 MESSAGE_SANS_TARIF = ("Paiement par le compte repas impossible : aucun tarif n'est défini pour votre "
                       "catégorie à cette date (catégorie salarié ou tarif manquant). Choisissez la retenue "
                       "sur salaire ou contactez votre gestionnaire.")
+
+MESSAGE_MODE_DESACTIVE = {
+    'compte':  "Le paiement par le compte repas est désactivé par l'administration.",
+    'retenue': "La retenue sur salaire est désactivée par l'administration.",
+}
+
+
+def modes_actifs(parametres=None):
+    """Modes que l'employé peut choisir (Paramètres › Société), dans l'ordre d'affichage."""
+    from .models import ParametresSociete
+    p = parametres or ParametresSociete.charger()
+    return [m for m, actif in (('compte', p.paiement_compte_actif), ('retenue', p.paiement_retenue_actif))
+            if actif]
 
 
 def _f(montant):
@@ -195,33 +210,49 @@ def info_paiement(user, date_menu, type_plat_id=None, offert=False):
                 'mode_paiement_prefere': user.mode_paiement_prefere, 'mode_par_defaut': 'offert',
                 'modes': [{'code': 'offert', 'libelle': 'Repas offert'}]}
     prix = fact.Tarificateur({user.id}).prix(user.id, date_menu, type_plat_id)[1]
-    if prix is None:
+    actifs = modes_actifs()
+    if 'compte' not in actifs:
+        possible, raison = False, MESSAGE_MODE_DESACTIVE['compte']
+    elif prix is None:
         possible, raison = False, MESSAGE_SANS_TARIF
     elif disponible < prix:
         possible, raison = False, message_solde_insuffisant(disponible, prix)
     else:
         possible, raison = True, None
+    retenue = 'retenue' in actifs
     prefere = user.mode_paiement_prefere
+    if not retenue:
+        defaut = 'compte'
+    else:
+        defaut = 'compte' if prefere == 'compte' and possible else 'retenue'
     return {
         'solde': _f(disponible),
         'prix': _f(prix),
         'sans_tarif': prix is None,
         'compte_possible': possible,
         'raison_compte_impossible': raison,
+        'retenue_possible': retenue,
+        'raison_retenue_impossible': None if retenue else MESSAGE_MODE_DESACTIVE['retenue'],
+        'modes_actifs': actifs,
         'mode_paiement_prefere': prefere,
-        'mode_par_defaut': 'compte' if prefere == 'compte' and possible else 'retenue',
-        'modes': [{'code': c, 'libelle': l} for c, l in MODES_COMMANDE.items()],
+        'mode_par_defaut': defaut,
+        'modes': [{'code': c, 'libelle': l} for c, l in MODES_COMMANDE.items() if c in actifs],
         'offert': False,
     }
 
 
 def lire_mode_commande(valeur):
-    """Mode demandé par le client : None (non précisé), « compte » ou « retenue »."""
+    """
+    Mode demandé par le client : None (non précisé), « compte » ou « retenue ».
+    Un mode désactivé (Paramètres › Société) est refusé.
+    """
     if valeur in (None, ''):
         return None
     if valeur not in MODES_COMMANDE:
         raise ValidationError({'mode_paiement': "Mode de paiement invalide : « compte » (compte repas) ou "
                                                 "« retenue » (retenue sur salaire)."})
+    if valeur not in modes_actifs():
+        raise ValidationError({'mode_paiement': MESSAGE_MODE_DESACTIVE[valeur], 'code': 'mode_desactive'})
     return valeur
 
 
@@ -261,8 +292,11 @@ def payer_a_la_commande(commande, mode_demande, par):
         # Équipe « repas offert » : rien à payer, quel que soit le mode demandé
         mode = 'offert'
     elif mode_demande is None:
-        mode = 'retenue'
-        if user.mode_paiement_prefere == 'compte':
+        # Préférence de l'employé, dans les modes actifs : retenue désactivée → compte
+        # (solde suffisant exigé) ; compte désactivé → retenue
+        actifs = modes_actifs()
+        mode = 'retenue' if 'retenue' in actifs else 'compte'
+        if mode == 'retenue' and 'compte' in actifs and user.mode_paiement_prefere == 'compte':
             prix = prix_repas(commande)
             if prix is not None and solde(user) >= prix:
                 mode = 'compte'
