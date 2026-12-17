@@ -5,7 +5,7 @@
 // ne pas afficher de pages / menus inaccessibles à l'utilisateur.
 
 export type Role = 'super_admin' | 'admin' | 'gestionnaire' | 'employe' | 'prestataire' | 'agent_comptoir'
-  | 'caissier' | 'comptabilite' | 'communication';
+  | 'caissier' | 'comptabilite' | 'communication' | 'gestion_badges';
 
 export const ADMINS: Role[] = ['super_admin', 'admin'];
 
@@ -20,10 +20,14 @@ export const LIBELLES_ROLES: Record<string, string> = {
   caissier:       'Caissier',
   comptabilite:   'Comptabilité',
   communication:  'Communication / RH',
+  gestion_badges: 'Gestion des badges',
 };
 /** Actualités : tout compte UbiPharm (le serveur applique les droits fins : publier, modérer) */
 export const ACCES_ACTUALITES: Role[] = ['super_admin', 'admin', 'gestionnaire', 'employe', 'communication', 'caissier', 'comptabilite'];
 export const GESTIONNAIRES: Role[] = ['super_admin', 'admin', 'gestionnaire'];
+/** Badges d'accès : gestionnaires, administrateurs et rôle « Gestion des badges » (agences de rattachement) */
+export const GESTION_BADGES: Role[] = [...GESTIONNAIRES, 'gestion_badges'];
+export const ACCUEIL_BADGES = '/cantines/badges';
 /** Seul le rôle « Employé » commande, paie ses repas et joue (cumulable avec les rôles de gestion) */
 export const EMPLOYES: Role[] = ['employe'];
 
@@ -73,6 +77,16 @@ export function estCaisseSeule(user: any): boolean {
     && !aUnRole(user, [...GESTIONNAIRES, 'employe', ...PRESTATAIRES]);
 }
 
+/**
+ * Compte limité aux badges : rôle « Gestion des badges » sans rôle employé, de gestion,
+ * de caisse ni prestataire. Il ne peut ouvrir que la page des badges (le serveur lui
+ * refuse les autres écrans de gestion : 403).
+ */
+export function estBadgesSeul(user: any): boolean {
+  return aUnRole(user, ['gestion_badges'])
+    && !aUnRole(user, [...GESTIONNAIRES, 'employe', 'caissier', 'comptabilite', 'communication', ...PRESTATAIRES]);
+}
+
 export function estCaissier(user: any): boolean {
   return aUnRole(user, CAISSIERS);
 }
@@ -98,6 +112,7 @@ export function accueilUtilisateur(user: any): string {
   // Caissier (même s'il est aussi employé) : l'écran de caisse ; comptabilité : les clôtures à valider
   if (aUnRole(user, ['caissier'])) return ACCUEIL_CAISSIER;
   if (aUnRole(user, ['comptabilite'])) return ACCUEIL_COMPTABILITE;
+  if (estBadgesSeul(user)) return ACCUEIL_BADGES;
   return ACCUEIL_EMPLOYE;
 }
 

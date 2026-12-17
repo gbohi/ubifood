@@ -44,7 +44,7 @@ from rest_framework.views import APIView
 
 from .models import BadgeAcces, User
 from .permissions import (
-    PRESTATAIRE_ROLES, IsAuthenticated, agences_gerees, is_admin, is_gestionnaire,
+    PRESTATAIRE_ROLES, IsAuthenticated, agences_gerees, is_admin, peut_gerer_badges,
 )
 
 HEXA = re.compile(r'^[0-9A-F]+$')
@@ -180,11 +180,14 @@ def badge_json(b, detail=False):
     return d
 
 
+REFUS = "Réservé à la gestion des badges, aux gestionnaires et aux administrateurs."
+
+
 def _verifier_droits(par, employe):
     if is_admin(par):
         return
-    if not is_gestionnaire(par):
-        raise PermissionDenied("Réservé aux gestionnaires et administrateurs.")
+    if not peut_gerer_badges(par):
+        raise PermissionDenied(REFUS)
     from .jeux import agences_actuelles
     if not agences_actuelles([employe.id]).get(employe.id, set()) & (agences_gerees(par) or set()):
         raise PermissionDenied("Cet employé ne dépend pas de vos agences.")
@@ -250,7 +253,15 @@ def notifier_badge_perdu(badge, agence_id, agent):
     from . import gains
     from .jeux import nom_complet
     from .signals import _gestionnaires_agence
-    ids = [u.id for u in _gestionnaires_agence(agence_id)]
+    from django.db.models import Q
+    from .permissions import ROLE_BADGES
+    maintenant = timezone.now()
+    # Gestionnaires de l'agence (à défaut les administrateurs) et gestion des badges de l'agence
+    badges_agence = (User.objects.filter(is_active=True, groups__name=ROLE_BADGES,
+                                         useragence__agence_id=agence_id, useragence__date_debut__lte=maintenant)
+                     .filter(Q(useragence__date_fin__isnull=True) | Q(useragence__date_fin__gte=maintenant))
+                     .values_list('id', flat=True))
+    ids = sorted({u.id for u in _gestionnaires_agence(agence_id)} | set(badges_agence))
     gains.notifier(ids, '🚨 Badge perdu présenté au comptoir',
                    f"Le badge déclaré perdu de {nom_complet(badge.user)} ({badge.user.username}) a été présenté "
                    f"à {timezone.localtime():%H:%M} (agent : {nom_complet(agent)}). Retrait refusé.",
@@ -326,8 +337,8 @@ class SansBadgeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not is_gestionnaire(request.user):
-            raise PermissionDenied("Réservé aux gestionnaires et administrateurs.")
+        if not peut_gerer_badges(request.user):
+            raise PermissionDenied(REFUS)
         from .jeux import agences_actuelles, nom_complet
         users = _employes_geres(request.user)
         agence = request.query_params.get('agence')
@@ -356,8 +367,8 @@ class ImportBadgesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        if not is_gestionnaire(request.user):
-            raise PermissionDenied("Réservé aux gestionnaires et administrateurs.")
+        if not peut_gerer_badges(request.user):
+            raise PermissionDenied(REFUS)
         from .jeux import nom_complet
         lignes = request.data.get('lignes') or []
         if not isinstance(lignes, list) or not lignes:
@@ -429,8 +440,8 @@ class TesterBadgeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        if not is_gestionnaire(request.user):
-            raise PermissionDenied("Réservé aux gestionnaires et administrateurs.")
+        if not peut_gerer_badges(request.user):
+            raise PermissionDenied(REFUS)
         from .jeux import agences_actuelles, nom_complet
         brut = str(request.data.get('numero') or '').strip()
         n = normaliser(brut)

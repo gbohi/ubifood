@@ -2,7 +2,7 @@
 import { Injectable } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { TokenStorageService } from '../services/token-storage.service';
-import { ESPACE_CAISSE, ESPACE_PRESTATAIRE, accueilUtilisateur, estCaisseSeule, estPrestataire } from '../helpers/roles';
+import { ACCUEIL_BADGES, ESPACE_CAISSE, ESPACE_PRESTATAIRE, accueilUtilisateur, estBadgesSeul, estCaisseSeule, estPrestataire } from '../helpers/roles';
 
 /**
  * Cloisonnement des espaces (posé sur toutes les pages connectées) :
@@ -11,7 +11,9 @@ import { ESPACE_CAISSE, ESPACE_PRESTATAIRE, accueilUtilisateur, estCaisseSeule, 
  *    vers son accueil (le serveur refuserait de toute façon ces appels : 403) ;
  *  - un compte UbiPharm qui ouvre /prestataire/… est renvoyé vers son accueil ;
  *  - un compte limité à la caisse (caissier ou comptabilité sans rôle employé ni
- *    de gestion) reste dans /caisse/… (les autres écrans ne le concernent pas).
+ *    de gestion) reste dans /caisse/… (les autres écrans ne le concernent pas) ;
+ *  - un compte limité aux badges (rôle « Gestion des badges » seul) reste sur
+ *    la page des badges.
  * Les rôles fins (responsable / agent, caissier / comptabilité) sont vérifiés
  * route par route (RoleGuard).
  */
@@ -27,6 +29,7 @@ export class EspaceGuard {
     const dansEspace = dans(ESPACE_PRESTATAIRE);
     let autorise = estPrestataire(user) === dansEspace;
     if (autorise && estCaisseSeule(user)) autorise = dans(ESPACE_CAISSE);
+    if (autorise && estBadgesSeul(user)) autorise = dans(ACCUEIL_BADGES);
     if (autorise) return true;
     const accueil = accueilUtilisateur(user);
     // Pas de boucle : l'accueil est toujours dans le bon espace

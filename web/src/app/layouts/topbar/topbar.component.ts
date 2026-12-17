@@ -59,7 +59,7 @@ export class TopbarComponent {
   /** Rôle le plus élevé de l'utilisateur */
   get roleAffiche(): string {
     const roles = rolesUtilisateur(this.userData);
-    const role = ['super_admin', 'admin', 'gestionnaire', 'prestataire', 'agent_comptoir', 'comptabilite', 'caissier', 'communication', 'employe'].find(r => roles.includes(r));
+    const role = ['super_admin', 'admin', 'gestionnaire', 'prestataire', 'agent_comptoir', 'comptabilite', 'caissier', 'communication', 'gestion_badges', 'employe'].find(r => roles.includes(r));
     return role ? (LIBELLES_COURTS[role] ?? LIBELLES_ROLES[role]) : 'Utilisateur';
   }
 

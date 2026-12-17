@@ -2,7 +2,7 @@ import { Component, ElementRef, EventEmitter, HostListener, Output, ViewChild } 
 
 import { MenuItem } from './menu.model';
 import { MENU } from './menu';
-import { estAgentComptoir, estCaisseSeule, estPrestataire, filtrerMenu } from '../../core/helpers/roles';
+import { ACCUEIL_BADGES, estAgentComptoir, estBadgesSeul, estCaisseSeule, estPrestataire, filtrerMenu } from '../../core/helpers/roles';
 import { TokenStorageService } from '../../core/services/token-storage.service';
 import { Router, NavigationEnd } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -37,7 +37,12 @@ export class SidebarComponent {
     try { this.pagesVues = new Set(JSON.parse(localStorage.getItem(this.clePagesVues) || '[]')); } catch { this.pagesVues = new Set(); }
     this.marquerVue(this.router.url);
     // Compte limité à la caisse : seulement la caisse et la comptabilité
-    this.menuItems = filtrerMenu(estCaisseSeule(user) ? MENU.filter(i => i.espaceCaisse) : MENU, user);
+    // Compte limité aux badges : seulement la page des badges
+    const menu = estCaisseSeule(user) ? MENU.filter(i => i.espaceCaisse)
+      : estBadgesSeul(user) ? MENU.filter(i => i.isTitle && i.id === 1 || i.subItems?.some((s: any) => s.link === ACCUEIL_BADGES))
+          .map(i => i.subItems ? { ...i, subItems: i.subItems.filter((s: any) => s.link === ACCUEIL_BADGES) } : i)
+      : MENU;
+    this.menuItems = filtrerMenu(menu, user);
     if (estPrestataire(user)) {
       this.espacePrestataire = {
         libelle: user?.prestataire_libelle || 'Prestataire',

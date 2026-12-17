@@ -1,6 +1,6 @@
 import { MenuItem } from "./menu.model";
 
-import { ACCES_ACTUALITES, ADMINS, CAISSIERS, COMPTABLES, EMPLOYES, GESTIONNAIRES, PRESTATAIRES, RESPONSABLES_PRESTATAIRE } from "../../core/helpers/roles";
+import { ACCES_ACTUALITES, ADMINS, CAISSIERS, COMPTABLES, EMPLOYES, GESTION_BADGES, GESTIONNAIRES, PRESTATAIRES, RESPONSABLES_PRESTATAIRE } from "../../core/helpers/roles";
 
 /** Fin de la pastille « Nouveau » des entrées récentes (un mois après leur mise en service) */
 const NOUVEAU_JUSQU_AU = '2026-12-15';
@@ -216,7 +216,7 @@ export const MENU: MenuItem[] = [
                 id: 2119,
                 label: "Badges d'accès",
                 link: '/cantines/badges',
-                roles: GESTIONNAIRES,
+                roles: GESTION_BADGES,
                 isNew: NOUVEAU_JUSQU_AU,
                 parentId: 210
             },

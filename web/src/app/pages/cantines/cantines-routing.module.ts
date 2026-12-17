@@ -1,7 +1,7 @@
 import { NgModule, inject } from '@angular/core';
 import { Router, RouterModule, Routes } from '@angular/router';
 import { RoleGuard } from 'src/app/core/guards/role.guard';
-import { EMPLOYES, GESTIONNAIRES } from 'src/app/core/helpers/roles';
+import { EMPLOYES, GESTION_BADGES, GESTIONNAIRES } from 'src/app/core/helpers/roles';
 
 // Component
 // Component
@@ -49,7 +49,7 @@ const routes: Routes = [
   // Retraits validés par les agents des prestataires, contestations, anomalies
   { path: 'controle-retraits', component: ControleRetraitsComponent, canActivate: [RoleGuard], data: { roles: GESTIONNAIRES }, title: 'Contrôle des retraits | UbiFood' },
   // Badges d'accès des employés (retrait au comptoir par badge) : association, import
-  { path: 'badges', component: BadgesComponent, canActivate: [RoleGuard], data: { roles: GESTIONNAIRES }, title: "Badges d'accès | UbiFood" },
+  { path: 'badges', component: BadgesComponent, canActivate: [RoleGuard], data: { roles: GESTION_BADGES }, title: "Badges d'accès | UbiFood" },
   { path: 'facturation-commande', component: FacturationCommandeComponent, canActivate: [RoleGuard], data: { roles: GESTIONNAIRES } },
   // Ancienne page : c'est désormais l'onglet « Prestataires » de la page Facturation
   { path: 'facturation-prestataire', redirectTo: () => inject(Router).createUrlTree(['/cantines/facturation-commande'], { queryParams: { onglet: 'prestataires' } }) },

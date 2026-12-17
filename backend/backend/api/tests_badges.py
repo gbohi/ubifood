@@ -189,3 +189,57 @@ class BadgeLuCommeSaisieTests(_EspacePrestataireBase):
         # Un matricule inconnu garde son message
         r = agent.get(f'{API}/prestataire/comptoir/recherche/', {'badge': 'X999'})
         self.assertIn('matricule', r.data['detail'])
+
+
+class RoleGestionBadgesTests(_EspacePrestataireBase):
+    """Rôle « Gestion des badges » : badges des employés de ses agences, et rien d'autre."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from datetime import timedelta
+        from .models import UserAgence
+        self.securite = self.creer_user('securite', 'employe')
+        self.securite.groups.set([Group.objects.get(name='gestion_badges')])
+        UserAgence.objects.create(user=self.securite, agence=self.agence, statut=self.statut,
+                                  date_debut=timezone.now() - timedelta(days=5))
+
+    def test_gere_les_badges_de_son_agence_seulement(self):
+        c = self.client_pour(self.securite)
+        r = c.post(f'{API}/admin/badges/', {'user': self.employe.id, 'numero': '0012345678'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        bid = r.data['id']
+        self.assertEqual(c.post(f'{API}/admin/badges/{bid}/perdu/').data['statut'], 'perdu')
+        self.assertEqual(c.get(f'{API}/admin/badges/', {'user': self.employe.id}).status_code, 200)
+        # Autre agence : refusé
+        self.assertEqual(c.post(f'{API}/admin/badges/', {'user': self.emp_yop.id, 'numero': '0011112222'},
+                                format='json').status_code, 403)
+        ids = [u['id'] for u in c.get(f'{API}/admin/badges/sans-badge/', {'tous': 1}).data['employes']]
+        self.assertIn(self.employe.id, ids)
+        self.assertNotIn(self.emp_yop.id, ids)
+        self.assertEqual(c.post(f'{API}/admin/badges/tester/', {'numero': '0012345678'}).status_code, 200)
+        r = c.post(f'{API}/admin/badges/import/', {'apercu': True, 'lignes': [
+            {'ligne': 2, 'matricule': self.employe2.username, 'numero': '0099887766'}]}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_aucun_autre_droit_de_gestion(self):
+        c = self.client_pour(self.securite)
+        for url in ('statistiques/', 'controle-retraits/', 'planning-equipes/'):
+            self.assertEqual(c.get(f'{API}/{url}').status_code, 403, url)
+        # Facturation : comme un employé, uniquement ses propres repas (aucun ici).
+        r = c.get(f'{API}/facturation/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['total_repas'], 0, r.data)
+        r = self.client_pour(self.admin).get(f'{API}/groups/', {'search': 'badges'})
+        self.assertEqual(r.status_code, 200)
+
+    def test_alerte_badge_perdu_presente_au_comptoir(self):
+        menu = self.menu_du_jour()
+        Commande.objects.create(user=self.employe, menu=menu, plat=self.plat_a)
+        b = B.associer(self.employe, '0012345678', self.admin)
+        B.changer_statut(b, 'perdu', self.employe)
+        with patch('api.signals._en_arriere_plan', _synchrone):
+            r = self.client_pour(self.agent_a).get(f'{API}/prestataire/comptoir/recherche/', {'carte': '0012345678'})
+        self.assertEqual(r.data['code'], 'badge_perdu')
+        self.assertTrue(Notification.objects.filter(user=self.securite, titre__contains='Badge perdu').exists())

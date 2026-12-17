@@ -42,6 +42,7 @@ ROLE_AGENT_COMPTOIR = 'agent_comptoir'
 ROLE_CAISSIER       = 'caissier'
 ROLE_COMPTABILITE   = 'comptabilite'
 ROLE_COMMUNICATION  = 'communication'      # Communication / RH : actualités
+ROLE_BADGES         = 'gestion_badges'     # Gestion des badges d'accès (et rien d'autre)
 
 ADMIN_ROLES        = {ROLE_SUPER_ADMIN, ROLE_ADMIN}
 GESTIONNAIRE_ROLES = ADMIN_ROLES | {ROLE_GESTIONNAIRE}
@@ -55,6 +56,7 @@ LIBELLES_ROLES = {
     ROLE_PRESTATAIRE: 'Prestataire (responsable)', ROLE_AGENT_COMPTOIR: 'Agent de comptoir',
     ROLE_CAISSIER: 'Caissier', ROLE_COMPTABILITE: 'Comptabilité',
     ROLE_COMMUNICATION: 'Communication / RH',
+    ROLE_BADGES: 'Gestion des badges',
 }
 
 
@@ -81,6 +83,13 @@ def is_gestionnaire(user):
     """Vrai pour les gestionnaires ET les administrateurs."""
     return bool(user and user.is_authenticated and
                 (user.is_superuser or get_roles(user) & GESTIONNAIRE_ROLES))
+
+
+def peut_gerer_badges(user):
+    """Badges d'accès : administrateurs, gestionnaires et rôle « Gestion des badges »
+    (employés de leurs agences, voir agences_gerees)."""
+    return bool(user and user.is_authenticated and
+                (is_gestionnaire(user) or ROLE_BADGES in get_roles(user)))
 
 
 MESSAGE_SANS_ROLE_EMPLOYE = ("Votre compte n'a pas le rôle « Employé » : il ne peut pas commander de repas "

@@ -619,6 +619,7 @@ getDerniereCategorie(user: any): any | null {
       case 'caissier':       return { classe: 't-bl', icone: 'ri-money-dollar-circle-line' };
       case 'comptabilite':   return { classe: 't-bl', icone: 'ri-calculator-line' };
       case 'communication':  return { classe: 't-ve', icone: 'ri-megaphone-line' };
+      case 'gestion_badges': return { classe: 't-or', icone: 'ri-bank-card-line' };
       default:             return { classe: 't-gr', icone: 'ri-user-line' };
     }
   }
@@ -638,6 +639,7 @@ getDerniereCategorie(user: any): any | null {
     { cle: 'caissier',     libelle: 'Caissiers' },
     { cle: 'comptabilite', libelle: 'Comptabilité' },
     { cle: 'communication', libelle: 'Communication / RH' },
+    { cle: 'gestion_badges', libelle: 'Gestion des badges' },
     { cle: 'desactive',    libelle: 'Désactivés' },
   ];
 
