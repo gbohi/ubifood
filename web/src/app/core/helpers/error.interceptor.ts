@@ -1,8 +1,10 @@
 // src/app/core/helpers/error.interceptor.ts
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { HttpRequest, HttpHandler, HttpEvent, HttpInterceptor, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { TokenStorageService } from '../services/token-storage.service';
 
 /**
  * Extrait un message lisible d'une réponse d'erreur Django REST Framework.
@@ -51,6 +53,9 @@ export function messageErreurApi(err: HttpErrorResponse | any): string {
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
 
+  private router = inject(Router);
+  private tokenStorage = inject(TokenStorageService);
+
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     return next.handle(request).pipe(
       catchError(err => {
@@ -58,6 +63,12 @@ export class ErrorInterceptor implements HttpInterceptor {
           return throwError(() => err);
         }
         if (err.status === 403) {
+          // Mot de passe provisoire (compte importé) : écran de changement
+          if (err.error?.code === 'mot_de_passe_a_changer') {
+            const user = this.tokenStorage.getUser();
+            if (user) this.tokenStorage.saveUser({ ...user, doit_changer_mdp: true });
+            this.router.navigateByUrl('/auth/nouveau-mot-de-passe');
+          }
           return throwError(() => messageErreurApi(err) || 'Accès refusé.');
         }
         return throwError(() => messageErreurApi(err));

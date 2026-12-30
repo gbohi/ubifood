@@ -59,6 +59,9 @@ class AuthUser {
   /// null : inconnus (ancien serveur), les deux sont affichés
   final List<String>? modesPaiementActifs;
 
+  /// Compte importé : mot de passe provisoire à changer avant tout le reste
+  final bool doitChangerMdp;
+
   bool modePaiementActif(String code) =>
       modesPaiementActifs == null || modesPaiementActifs!.contains(code);
 
@@ -82,6 +85,7 @@ class AuthUser {
     this.prestataireLibelle,
     this.modePaiementPrefere = 'compte',
     this.modesPaiementActifs,
+    this.doitChangerMdp = false,
   });
 
   String get fullName => '$nom $prenom'.trim();
@@ -156,6 +160,7 @@ class AuthUser {
             ? List<String>.from(
                 (json['modes_paiement_actifs'] as List).map((e) => '$e'))
             : null,
+        doitChangerMdp: json['doit_changer_mdp'] == true,
       );
 }
 

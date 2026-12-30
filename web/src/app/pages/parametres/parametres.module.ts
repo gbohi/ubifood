@@ -38,6 +38,7 @@ import { ApplicationMobileComponent } from './application-mobile/application-mob
 
 import { GrilleTarifsComponent } from './grille-tarifs/grille-tarifs.component';
 
+import { ImportUtilisateursComponent } from './user/import-utilisateurs/import-utilisateurs.component';
 import { BadgeEmployeComponent } from '../cantines/badges/badge-employe.component';
 
 @NgModule({
@@ -56,6 +57,7 @@ import { BadgeEmployeComponent } from '../cantines/badges/badge-employe.componen
     DepartementComponent,
     RoleComponent,
     UserComponent,
+    ImportUtilisateursComponent,
     SupplementsComponent,
     TypeplatComponent,
     TypeequipeComponent,

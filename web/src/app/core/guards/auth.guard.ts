@@ -13,6 +13,11 @@ export class AuthGuard {
 
   canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
     if (this.tokenStorage.getAccessToken()) {
+      // Compte importé : mot de passe provisoire à remplacer d'abord
+      if (this.tokenStorage.getUser()?.doit_changer_mdp) {
+        this.router.navigateByUrl('/auth/nouveau-mot-de-passe');
+        return false;
+      }
       return true;
     }
 

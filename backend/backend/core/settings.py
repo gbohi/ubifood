@@ -174,7 +174,7 @@ CACHES = {
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'api.authentication.JWTAuthenticationUbiFood',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         # Refuse les comptes prestataires (cloisonnés dans /prestataire/…)

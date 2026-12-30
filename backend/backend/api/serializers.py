@@ -551,8 +551,11 @@ class UserSerializer(serializers.ModelSerializer):
             # Mode de paiement proposé par défaut à la commande (modifiable par
             # l'employé : PATCH /users/me/ {"mode_paiement_prefere": …})
             'mode_paiement_prefere',
+            # Mot de passe provisoire (compte importé) : à changer à la connexion
+            'doit_changer_mdp',
         ]
-        read_only_fields = ['last_login', 'last_logout', 'is_superuser', 'mode_paiement_prefere']
+        read_only_fields = ['last_login', 'last_logout', 'is_superuser', 'mode_paiement_prefere',
+                            'doit_changer_mdp']
 
     # Photo de profil : envoyée par POST /users/me/photo/ (pas par ce formulaire)
     photo_url = serializers.SerializerMethodField()

@@ -44,7 +44,8 @@ export class LoginComponent implements OnInit {
 
     // Déjà connecté → aller à la page demandée (ou à l'accueil)
     if (this.tokenStorage.getAccessToken()) {
-      this.router.navigateByUrl(this.destinationApresConnexion());
+      this.router.navigateByUrl(this.tokenStorage.getUser()?.doit_changer_mdp
+        ? '/auth/nouveau-mot-de-passe' : this.destinationApresConnexion());
       return;
     }
 
@@ -61,7 +62,12 @@ export class LoginComponent implements OnInit {
     this.actions$.pipe(
       ofType(loginSuccess),
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(() => {
+    ).subscribe(({ user }) => {
+      // Compte importé : choisir son mot de passe avant tout le reste
+      if ((user as any)?.doit_changer_mdp) {
+        this.router.navigateByUrl('/auth/nouveau-mot-de-passe');
+        return;
+      }
       // Fenêtre d'information à afficher une fois arrivé dans l'application
       try { sessionStorage.setItem(POPUP_APRES_CONNEXION, '1'); } catch { /* facultatif */ }
       // Redirection d'abord : la demande d'autorisation des notifications

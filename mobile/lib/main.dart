@@ -16,6 +16,7 @@ import 'features/paiements/mes_paiements_screen.dart';
 import 'features/contestation/retrait_detail_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/main_shell.dart';
+import 'features/profil/change_password_screen.dart';
 import 'features/splash/splash_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/notifications/notification_screen.dart';
@@ -292,11 +293,14 @@ class _AuthGateState extends State<_AuthGate> {
       builder: (_, auth, __) {
         // Démarre / arrête le rafraîchissement des notifications une seule
         // fois par changement d'état de connexion (avant : à chaque rebuild).
-        if (auth.isLoggedIn != _pollingActif) {
-          _pollingActif = auth.isLoggedIn;
+        // Compte importé : mot de passe provisoire à remplacer d'abord
+        final provisoire = auth.user?.doitChangerMdp ?? false;
+        final actif = auth.isLoggedIn && !provisoire;
+        if (actif != _pollingActif) {
+          _pollingActif = actif;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            if (auth.isLoggedIn) {
+            if (actif) {
               context.read<NotificationProvider>().startPolling();
               if (_notifEnAttente) _ouvrirNotifications();
             } else {
@@ -304,7 +308,10 @@ class _AuthGateState extends State<_AuthGate> {
             }
           });
         }
-        return auth.isLoggedIn ? const MainShell() : const LoginScreen();
+        if (!auth.isLoggedIn) return const LoginScreen();
+        return provisoire
+            ? const ChangePasswordScreen(provisoire: true)
+            : const MainShell();
       },
     );
   }

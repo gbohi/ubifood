@@ -496,6 +496,20 @@ class UserViewSet(BaseViewSet):
             user.photo.storage.delete(ancien)
         return Response(self.get_serializer(user).data)
 
+    @action(detail=False, methods=['post'], url_path='import')
+    def importer(self, request):
+        """
+        POST /api/api/users/import/   (administrateurs)
+        { lignes: [...], apercu: true|false, mot_de_passe: "…", mettre_a_jour: false }
+        Voir api/import_utilisateurs.py. apercu=true : rien n'est enregistré.
+        """
+        from .import_utilisateurs import importer
+        vrai = (True, 'true', 1, '1')
+        return Response(importer(request.data.get('lignes'), request.user,
+                                 apercu=request.data.get('apercu', True) in vrai,
+                                 mot_de_passe=request.data.get('mot_de_passe') or '',
+                                 mettre_a_jour=request.data.get('mettre_a_jour') in vrai))
+
     @action(detail=False, methods=['post'], permission_classes=[IsConnecte])
     def logout(self, request):
         """
@@ -729,6 +743,7 @@ class UserViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(nouveau_mdp)
+        user.doit_changer_mdp = False
         user.save()
         cache.delete(f'reset_token_{username}')
 
@@ -785,7 +800,15 @@ class UserViewSet(BaseViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        if request.user.id == user.id and user.check_password(nouveau_mdp):
+            return Response(
+                {'error': 'Choisissez un mot de passe différent de l\'actuel.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         user.set_password(nouveau_mdp)
+        if request.user.id == user.id:
+            user.doit_changer_mdp = False     # mot de passe provisoire remplacé
         user.save()
         return Response({'message': 'Mot de passe modifié avec succès.'})
 

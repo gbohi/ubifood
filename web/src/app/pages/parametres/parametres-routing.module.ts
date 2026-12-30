@@ -11,6 +11,7 @@ import { TypebesoinComponent } from './typebesoin/typebesoin.component';
 import { DepartementComponent } from './departement/departement.component';
 import { RoleComponent } from './role/role.component';
 import { UserComponent } from './user/user.component';
+import { ImportUtilisateursComponent } from './user/import-utilisateurs/import-utilisateurs.component';
 import { TypeplatComponent } from './typeplat/typeplat.component';
 import { SupplementsComponent } from './supplements/supplements.component';
 import { TypeequipeComponent } from './typeequipe/typeequipe/typeequipe.component';
@@ -123,6 +124,14 @@ const routes: Routes = [
     component: UserComponent,
     canActivate: [RoleGuard],
     data: { roles: ADMINS }
+  },
+  {
+    // Import Excel / CSV des comptes du personnel
+    path: 'import-utilisateurs',
+    component: ImportUtilisateursComponent,
+    canActivate: [RoleGuard],
+    data: { roles: ADMINS },
+    title: 'Importer des utilisateurs | UbiFood'
   },
   {
     // Familles de suppléments (desserts…) : administrateurs

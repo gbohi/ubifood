@@ -1,0 +1,112 @@
+<!-- src/app/pages/parametres/user/import-utilisateurs/import-utilisateurs.component.html -->
+<div class="lst ep">
+  <app-page-entete titre="Importer des utilisateurs" icone="ri-user-shared-line"
+                   [fil]="[{label: 'Paramètres', lien: '/parametres/accueil'}, {label: 'Utilisateurs', lien: '/parametres/user'}]"
+                   sousTitre="Créez les comptes du personnel à partir d'un fichier Excel ou CSV">
+    <a routerLink="/parametres/user" class="btn-ubi"><i class="ri-arrow-left-line"></i><span class="pe-lib">Utilisateurs</span></a>
+  </app-page-entete>
+
+  <div class="lst-carte">
+    <div class="lst-barre bord">
+      <div>
+        <b class="ep-titre-carte"><i class="ri-file-excel-2-line"></i>Fichier du personnel</b>
+        <small class="ep-muted d-block">Une ligne par personne, en-têtes sur la première ligne.
+          Obligatoire : <b>Matricule, Nom, Prénom, Agence, Catégorie de salarié</b>.
+          · Le modèle liste les agences, catégories, services, postes, équipes et rôles acceptés.</small>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn-ubi" (click)="modele()" [disabled]="modeleEnCours">
+          @if (modeleEnCours) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="ri-download-2-line"></i> }
+          <span class="pe-lib">Modèle</span></button>
+        <label class="btn-ubi vert mb-0"><i class="ri-upload-2-line"></i>Choisir le fichier
+          <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="lireFichier($event)"></label>
+      </div>
+    </div>
+
+    @if (enCours && !resultat) { <div class="lst-charge"><div class="spinner-border" role="status"></div></div> }
+
+    @if (resultat; as r) {
+      <div class="bdg-import-bilan" [class.ep-attente]="enCours">
+        <div>
+          <b>{{ r.apercu ? 'Aperçu' : 'Import terminé' }} · {{ fichier }}</b>
+          <small class="ep-muted d-block">{{ r.total }} ligne(s) :
+            @if (r.apercu) {
+              <span class="lst-tag t-ve">{{ r.a_creer }} à créer</span>
+              @if (mettreAJour) { <span class="lst-tag t-bl">{{ r.a_mettre_a_jour }} à mettre à jour</span> }
+            } @else {
+              <span class="lst-tag t-ve">{{ r.cree }} créé(s)</span>
+              @if (r.mis_a_jour) { <span class="lst-tag t-bl">{{ r.mis_a_jour }} mis à jour</span> }
+            }
+            <span class="lst-tag t-gr">{{ r.ignore }} ignoré(s)</span>
+            <span class="lst-tag t-ro">{{ r.erreur }} erreur(s)</span></small>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+          <select class="form-select ep-select" [(ngModel)]="filtre" aria-label="Filtrer les lignes">
+            <option value="tout">Toutes les lignes</option>
+            <option value="a_creer">{{ r.apercu ? 'À créer' : 'Créées' }}</option>
+            <option value="a_mettre_a_jour">{{ r.apercu ? 'À mettre à jour' : 'Mises à jour' }}</option>
+            <option value="ignore">Ignorées</option>
+            <option value="erreur">Erreurs</option>
+          </select>
+          @if (!r.apercu) { <button type="button" class="btn-ubi" (click)="annuler()"><i class="ri-file-upload-line"></i>Nouvel import</button> }
+        </div>
+      </div>
+
+      @if (r.apercu) {
+        <div class="imp-confirmer">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="imp-maj" [(ngModel)]="mettreAJour" (change)="changerMiseAJour()">
+            <label class="form-check-label" for="imp-maj">Mettre à jour les comptes existants
+              <small class="ep-muted d-block">Nom, coordonnées, équipe, affectations et badge du fichier ; rôles ajoutés, jamais retirés ; mot de passe inchangé.</small></label>
+          </div>
+          @if (r.a_creer) {
+            <div class="imp-mdp">
+              <label class="form-label mb-1" for="imp-mdp">Mot de passe provisoire des {{ r.a_creer }} nouveau(x) compte(s)</label>
+              <div class="input-group">
+                <input [type]="voirMdp ? 'text' : 'password'" id="imp-mdp" class="form-control" [(ngModel)]="motDePasse" autocomplete="new-password">
+                <button class="btn btn-outline-secondary" type="button" (click)="voirMdp = !voirMdp"
+                        [attr.aria-label]="voirMdp ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"><i [class]="voirMdp ? 'ri-eye-off-line' : 'ri-eye-line'"></i></button>
+              </div>
+              <small class="d-flex flex-wrap gap-2 mt-1">
+                @for (x of regles; track x.cle) {
+                  <span [class.text-success]="regleOk(x.test)" [class.text-muted]="!regleOk(x.test)"><i [class]="regleOk(x.test) ? 'ri-check-line' : 'ri-close-line'"></i> {{ x.libelle }}</span>
+                }
+              </small>
+              <small class="ep-muted d-block mt-1">Communiquez-le aux employés : chacun devra choisir son propre mot de passe à sa première connexion (web ou mobile).</small>
+            </div>
+          }
+          <div class="d-flex gap-2 ms-auto">
+            <button type="button" class="btn-ubi" (click)="annuler()">Annuler</button>
+            <button type="button" class="btn-ubi vert" [disabled]="!peutConfirmer" (click)="envoyer(false)">
+              @if (enCours) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="ri-check-line"></i> }
+              {{ libelleConfirmer || 'Rien à créer' }}</button>
+          </div>
+        </div>
+      }
+
+      <div class="lst-table-wrap">
+        <table class="lst-table">
+          <thead><tr><th>Ligne</th><th>Matricule</th><th>Nom</th><th>Agence</th><th>Badge</th><th>Résultat</th></tr></thead>
+          <tbody>
+            @for (l of lignesAffichees; track l.ligne) {
+              <tr>
+                <td class="ep-muted">{{ l.ligne }}</td>
+                <td>{{ l.matricule || '—' }}</td>
+                <td>{{ l.nom || '—' }}</td>
+                <td>{{ l.agence || '—' }}</td>
+                <td>{{ l.badge || '—' }}</td>
+                <td><span class="lst-tag" [ngClass]="classeStatut(l.statut)">{{ l.resultat }}</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><div class="lst-vide"><h5>Aucune ligne</h5></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!enCours) {
+      <div class="lst-vide"><i class="ri-file-upload-line"></i><h5>Aucun fichier</h5>
+        <p>Rien n'est enregistré avant votre confirmation : un aperçu détaille chaque ligne (matricule en double, agence inconnue, badge déjà attribué…).
+          Les comptes dont le matricule existe déjà sont ignorés, sauf si vous choisissez de les mettre à jour.</p></div>
+    }
+  </div>
+</div>

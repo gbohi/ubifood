@@ -1,0 +1,72 @@
+<!-- src/app/account/nouveau-mot-de-passe/nouveau-mot-de-passe.component.html -->
+<div class="auth-ub">
+    <app-auth-panneau titreCourt="Bienvenue sur UbiFood."></app-auth-panneau>
+
+    <main class="auth-ub-zone">
+        <div class="auth-ub-carte">
+            <h2 class="auth-ub-h2">Choisissez votre mot de passe</h2>
+            <p class="auth-ub-aide">
+                Bonjour{{ prenom ? ' ' + prenom : '' }}, votre compte a été créé avec un mot de passe provisoire.
+                Remplacez-le par un mot de passe connu de vous seul pour continuer.
+            </p>
+
+            @if (errorMessage) {
+                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 mb-3" role="alert">
+                    <i class="ri-error-warning-fill fs-lg flex-shrink-0"></i>
+                    <span>{{ errorMessage }}</span>
+                </div>
+            }
+
+            <form [formGroup]="form" (ngSubmit)="enregistrer()" novalidate>
+                <div class="mb-3">
+                    <label for="ancien" class="form-label">Mot de passe provisoire</label>
+                    <div class="auth-ub-champ">
+                        <i class="ri-key-2-line auth-ub-champ-ico" aria-hidden="true"></i>
+                        <input [type]="fieldTextType ? 'text' : 'password'" id="ancien" class="form-control"
+                               formControlName="ancien" autocomplete="current-password"
+                               [ngClass]="{ 'is-invalid': form.get('ancien')?.touched && form.get('ancien')?.invalid }">
+                        <div class="invalid-feedback">Saisissez le mot de passe reçu</div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">Nouveau mot de passe</label>
+                    <div class="auth-ub-champ">
+                        <i class="ri-lock-2-line auth-ub-champ-ico" aria-hidden="true"></i>
+                        <input [type]="fieldTextType ? 'text' : 'password'" id="password" class="form-control"
+                               formControlName="password" autocomplete="new-password"
+                               [ngClass]="{ 'is-invalid': form.get('password')?.touched && form.get('password')?.invalid }">
+                        <button class="auth-ub-oeil" type="button"
+                                [attr.aria-label]="fieldTextType ? 'Masquer les mots de passe' : 'Afficher les mots de passe'"
+                                (click)="fieldTextType = !fieldTextType">
+                            <i [ngClass]="fieldTextType ? 'ri-eye-off-line' : 'ri-eye-line'"></i>
+                        </button>
+                    </div>
+                    <ul class="list-unstyled fs-sm mt-2 mb-0">
+                        @for (r of regles; track r.cle) {
+                            <li [class.text-success]="regleOk(r.test)" [class.text-muted]="!regleOk(r.test)">
+                                <i [ngClass]="regleOk(r.test) ? 'ri-check-line' : 'ri-close-line'"></i> {{ r.libelle }}
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div class="mb-3">
+                    <label for="password2" class="form-label">Confirmer le mot de passe</label>
+                    <div class="auth-ub-champ">
+                        <i class="ri-lock-2-line auth-ub-champ-ico" aria-hidden="true"></i>
+                        <input [type]="fieldTextType ? 'text' : 'password'" id="password2" class="form-control"
+                               formControlName="password2" autocomplete="new-password"
+                               [ngClass]="{ 'is-invalid': form.get('password2')?.touched && form.hasError('different') }">
+                        <div class="invalid-feedback">Les deux mots de passe sont différents</div>
+                    </div>
+                </div>
+                <button class="auth-ub-bouton mt-2" type="submit" [disabled]="isLoading">
+                    @if (isLoading) { <span class="spinner-border spinner-border-sm me-2"></span> }
+                    Enregistrer et continuer
+                </button>
+                <div class="text-center mt-3 small">
+                    <a href="javascript:void(0)" class="auth-ub-lien" (click)="seDeconnecter()">Se déconnecter</a>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>

@@ -7,19 +7,19 @@ import { UserService } from 'src/app/core/services/user/user.service';
 type Etape = 'matricule' | 'code' | 'mdp' | 'termine';
 
 /** Mêmes règles que validate_password_custom côté serveur. */
-const REGLES_MDP: { cle: string; libelle: string; test: (v: string) => boolean }[] = [
+export const REGLES_MDP: { cle: string; libelle: string; test: (v: string) => boolean }[] = [
   { cle: 'longueur',  libelle: '8 caractères minimum',   test: v => v.length >= 8 },
   { cle: 'majuscule', libelle: 'une majuscule',          test: v => /[A-Z]/.test(v) },
   { cle: 'chiffre',   libelle: 'un chiffre',             test: v => /[0-9]/.test(v) },
   { cle: 'special',   libelle: 'un caractère spécial',   test: v => /[!@#$%^&*()\[\]{}\-_=+\\|;:'",.<>?/`~]/.test(v) },
 ];
 
-function motDePasseRobuste(ctrl: AbstractControl): ValidationErrors | null {
+export function motDePasseRobuste(ctrl: AbstractControl): ValidationErrors | null {
   const v = ctrl.value || '';
   return REGLES_MDP.every(r => r.test(v)) ? null : { faible: true };
 }
 
-function confirmationIdentique(groupe: AbstractControl): ValidationErrors | null {
+export function confirmationIdentique(groupe: AbstractControl): ValidationErrors | null {
   return groupe.get('password')?.value === groupe.get('password2')?.value ? null : { different: true };
 }
 

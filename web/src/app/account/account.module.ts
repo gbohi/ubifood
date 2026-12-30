@@ -8,6 +8,7 @@ import { AccountRoutingModule } from './account-routing.module';
 // Component
 import { LoginComponent } from './login/login.component';
 import { MotDePasseOublieComponent } from './mot-de-passe-oublie/mot-de-passe-oublie.component';
+import { NouveauMotDePasseComponent } from './nouveau-mot-de-passe/nouveau-mot-de-passe.component';
 
 import { AuthPanneauComponent } from './auth-panneau/auth-panneau.component';
 
@@ -15,6 +16,7 @@ import { AuthPanneauComponent } from './auth-panneau/auth-panneau.component';
   declarations: [
     LoginComponent,
     MotDePasseOublieComponent,
+    NouveauMotDePasseComponent,
     AuthPanneauComponent
   ],
   imports: [

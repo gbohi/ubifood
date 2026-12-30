@@ -184,6 +184,19 @@ class AuthProvider extends ChangeNotifier {
 
   bool _deconnexionEnCours = false;
 
+  /// Mot de passe provisoire remplacé : profil rechargé (l'application s'ouvre)
+  Future<void> mdpProvisoireRemplace() async {
+    try {
+      _user = await authService.me();
+    } catch (_) {
+      // Profil illisible (réseau) : le mot de passe est déjà changé côté
+      // serveur ; reconnexion avec le nouveau mot de passe
+      await logout();
+      return;
+    }
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     // Double appui / double confirmation : une seule déconnexion
     if (_deconnexionEnCours) return;

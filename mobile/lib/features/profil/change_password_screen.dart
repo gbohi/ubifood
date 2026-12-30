@@ -9,7 +9,10 @@ import '../../core/widgets/common_widgets.dart';
 import '../auth/password_rules.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({super.key});
+  /// Compte importé : mot de passe provisoire à remplacer avant d'accéder à
+  /// l'application (pas de retour possible, seulement « Se déconnecter »).
+  final bool provisoire;
+  const ChangePasswordScreen({super.key, this.provisoire = false});
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
@@ -46,11 +49,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final provisoire = widget.provisoire;
+    final prenom = context.watch<AuthProvider>().user?.prenom ?? '';
     return Scaffold(
       body: Column(children: [
-        const EnTeteMarine(
-          titre: 'Modifier le mot de passe',
+        EnTeteMarine(
+          titre: provisoire
+              ? 'Choisissez votre mot de passe'
+              : 'Modifier le mot de passe',
           sousTitre: '8 car. · majuscule · chiffre · spécial',
+          retour: provisoire ? false : null,
         ),
         Expanded(
             child: SingleChildScrollView(
@@ -60,7 +68,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // ── Bannière succès ───────────────────────────────
-              if (_succes)
+              if (_succes && !provisoire)
                 _SuccesBanner(onDismiss: () => Navigator.pop(context)),
 
               // ── Illustration + titre ──────────────────────────
@@ -79,21 +87,33 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     size: 38),
               )),
 
-              Text('Nouveau mot de passe',
+              Text(
+                  provisoire
+                      ? 'Bienvenue${prenom.isNotEmpty ? ' $prenom' : ''} !'
+                      : 'Nouveau mot de passe',
                   style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 4),
-              Text('Choisissez un mot de passe sécurisé',
+              Text(
+                  provisoire
+                      ? 'Votre compte a été créé avec un mot de passe provisoire. '
+                          'Remplacez-le par un mot de passe connu de vous seul pour continuer.'
+                      : 'Choisissez un mot de passe sécurisé',
                   style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 28),
 
               // ── Ancien mot de passe ───────────────────────────
-              const _SectionLabel('Mot de passe actuel'),
+              _SectionLabel(provisoire
+                  ? 'Mot de passe provisoire'
+                  : 'Mot de passe actuel'),
               const SizedBox(height: 8),
               TextFormField(
+                key: const Key('mdp_ancien'),
                 controller: _ancienCtrl,
                 obscureText: !_showAncien,
                 decoration: InputDecoration(
-                  hintText: 'Votre mot de passe actuel',
+                  hintText: provisoire
+                      ? 'Le mot de passe reçu'
+                      : 'Votre mot de passe actuel',
                   prefixIcon: const Icon(Icons.lock_rounded,
                       color: AppColors.accent, size: 20),
                   suffixIcon: IconButton(
@@ -239,13 +259,29 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
               // ── Bouton sauvegarder (vert, comme « Se connecter ») ──
               BoutonVert(
-                label:
-                    _loading ? 'Modification...' : 'Modifier le mot de passe',
+                label: _loading
+                    ? 'Modification...'
+                    : provisoire
+                        ? 'Enregistrer et continuer'
+                        : 'Modifier le mot de passe',
                 icone: Icons.save_rounded,
                 hauteur: 54,
                 chargement: _loading,
                 onPressed: _loading ? null : _soumettre,
               ),
+
+              if (provisoire) ...[
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _loading
+                        ? null
+                        : () => context.read<AuthProvider>().logout(),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text('Se déconnecter'),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 40),
             ]),
@@ -281,6 +317,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
 
       if (!mounted) return;
+      if (widget.provisoire) {
+        // Profil rechargé : l'application s'ouvre (AuthGate)
+        await context.read<AuthProvider>().mdpProvisoireRemplace();
+        return;
+      }
       setState(() {
         _loading = false;
         _succes = true;

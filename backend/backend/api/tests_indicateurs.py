@@ -70,6 +70,10 @@ class ComplementsTests(_IndicateursBase):
 
     def test_ubipharm_complements(self):
         from .models import Retrait, UserAgence
+        # Rattachements antérieurs à la période (sinon, en fin de mois, « il y a 30 jours »
+        # tombe après le dernier jour testé et l'effectif est vide)
+        UserAgence.objects.update(date_debut=timezone.make_aware(
+            timezone.datetime.combine(self.jour.replace(day=1), timezone.datetime.min.time())) - timedelta(days=30))
         m = Commande.objects.filter(commande_principale__isnull=True).first().menu
         Retrait.objects.create(user=self.employe, menu=m, badge_matricule='x', mode='badge',
                                date_retrait=timezone.make_aware(timezone.datetime.combine(self.jour,
